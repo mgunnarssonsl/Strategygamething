@@ -53,8 +53,11 @@ export class CameraRig {
   }
 
   private clamp(): void {
-    this.tx = THREE.MathUtils.clamp(this.tx, 0, this.mapW);
-    this.ty = THREE.MathUtils.clamp(this.ty, 2, this.mapH + 2);
+    // Keep the view over the map: the centre stays a few tiles in from the edges, so at most a
+    // strip of the forest beyond the border shows, never a flat void.
+    const m = 5;
+    this.tx = THREE.MathUtils.clamp(this.tx, m, this.mapW - m);
+    this.ty = THREE.MathUtils.clamp(this.ty, 2 + m * 0.6, this.mapH + 2 - m * 0.6);
     this.distance = THREE.MathUtils.clamp(this.distance, MIN_DIST, MAX_DIST);
   }
 

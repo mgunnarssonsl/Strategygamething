@@ -235,6 +235,7 @@ export class World3D {
     this.fog = new FogTexture(W, H);
     this.buildTerrain();
     this.buildTrees();
+    this.buildBorderForest();
 
     this.particleMesh = new THREE.InstancedMesh(
       new THREE.OctahedronGeometry(0.06, 0),
@@ -531,6 +532,51 @@ export class World3D {
     }
   }
 
+
+  /**
+   * Scenery: a deep band of forest beyond the map's edge, so the world runs on past the border
+   * instead of ending in a flat plane. Not clickable, not in the simulation; grouped in chunks so
+   * the parts off screen are skipped.
+   */
+  private buildBorderForest(): void {
+    const { width: W, height: H } = this.game.state.map;
+    const B = 22;
+    const kinds: TreeKind[] = ['pine', 'oak', 'pine', 'birch', 'oak', 'pine'];
+    const chunks = new Map<string, Array<[number, number, TreeKind, number]>>();
+    for (let y = -B; y < H + B; y += 1.25)
+      for (let x = -B; x < W + B; x += 1.25) {
+        if (x > -0.6 && x < W + 0.6 && y > -0.6 && y < H + 0.6) continue;
+        const jx = x + (hash2(Math.round(x * 4), Math.round(y * 4), 11) - 0.5) * 0.9;
+        const jy = y + (hash2(Math.round(y * 4), Math.round(x * 4), 13) - 0.5) * 0.9;
+        const kind = kinds[Math.floor(hash2(Math.round(x * 4), Math.round(y * 4), 17) * kinds.length)];
+        const key = `${kind}|${Math.floor(jx / 16)}|${Math.floor(jy / 16)}`;
+        if (!chunks.has(key)) chunks.set(key, []);
+        chunks.get(key)!.push([jx, jy, kind, hash2(Math.round(jx * 8), Math.round(jy * 8), 19)]);
+      }
+    const geos = new Map(TREE_KINDS.map((k) => [k, treeGeometry(k)]));
+    const mat = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const shade = new THREE.Color();
+    for (const [key, list] of chunks) {
+      const kind = key.split('|')[0] as TreeKind;
+      const m = new THREE.InstancedMesh(geos.get(kind)!, kitMaterial('matte'), list.length);
+      m.receiveShadow = true;
+      list.forEach(([x, y, , r], i) => {
+        const s = 0.9 + r * 0.45;
+        mat.compose(v.set(x, 0, y), q.setFromAxisAngle(up, r * 6.28), sc.set(s, s * (0.9 + r * 0.25), s));
+        m.setMatrixAt(i, mat);
+        // Darker further out: the woods deepen away from the field.
+        const d = Math.max(-x, x - W, -y, y - H, 0);
+        const k = (0.92 - Math.min(0.32, d * 0.03)) * (0.9 + r * 0.2);
+        m.setColorAt(i, shade.setRGB(k, k, k));
+      });
+      m.computeBoundingSphere();
+      this.scene.add(m);
+    }
+  }
 
   private buildTrees(): void {
     const trees = this.game.resources().filter((r) => r.type === 'tree');
@@ -972,7 +1018,11 @@ export class World3D {
     for (const [id, v] of this.units) {
       if (seen.has(id)) continue;
       // Keep the body around briefly so deaths read clearly.
-      if (v.root.visible) this.dying.push({ root: v.root, t0: now, building: false });
+      if (v.root.visible) {
+        // The team disc stays on the ground rather than toppling with the body.
+        for (const c of v.root.children) if (c.userData.teamDisc) c.visible = false;
+        this.dying.push({ root: v.root, t0: now, building: false });
+      }
       else this.drop(v.root);
       this.units.delete(id);
       this.flinches.delete(id);
@@ -1240,6 +1290,7 @@ export class World3D {
         disc.scale.set(r, 1, r);
         disc.position.y = 0.012;
         disc.renderOrder = -2;
+        disc.userData.teamDisc = true;
         v.root.add(disc);
       }
       this.units.set(u.id, v);
