@@ -21,6 +21,10 @@ INNHOLD
 14 THORNWILD UPGRADES — 14-thornwild-upgrades.png
 15 STATES AND FEEDBACK — 15-states-and-feedback.png
 16 NEW ELITE UNITS — 16-elite-units.png (Bear Rider, Musketeer, Wolf Rider, Shapeshifter)
+17 MYRCLAN BUILDINGS — 17-myrclan-buildings.png (Clan Hall, Warlodge, Great Stronghold, Burrow Huts, War Camp, Timber Yard, Bone Watch, Ancestor Shrine, Scrap Forge, Brew Hut, Ogre Pit, materials)
+18 MYRCLAN HEROES — 18-myrclan-heroes.png (Boar Chieftain, Gnoll Huntmaster, Marsh Oracle)
+19 MYRCLAN MOUNTING — 19-myrclan-mounting.png (Lizard Keeper and Armored Lizard: on foot, beast, climbing, mounted)
+20 MYRCLAN ARMY — 20-myrclan-army.png (Scrap Scavenger, Boar Guard, Gnoll Hunter, Marsh Scout, Boar Rider, Toad Shaman, Boulder Ogre, Minotaur, Armored Lizard)
 
 DEKNING
 Alle 25 enhetstyper: seks helter, 14 fraksjonsenheter og fem nøytrale fiender.
