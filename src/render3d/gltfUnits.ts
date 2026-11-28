@@ -202,6 +202,12 @@ export interface GltfUnitParts extends UnitParts {
   current?: THREE.AnimationAction;
   /** When the last blow landed (seconds), to play the follow-through. */
   struckAt: number;
+  /** The clip being blended out, and when the blend began. */
+  fading?: THREE.AnimationAction;
+  fadeAt?: number;
+  /** Where in the walk cycle the unit is, and the time it was last posed. */
+  walkT?: number;
+  walkAt?: number;
 }
 
 /** A copy of a Blender unit, posable and animated. */
@@ -251,23 +257,65 @@ export function makeGltfUnit(type: UnitType, team: string): GltfUnitParts {
  * `swing` is the wind-up progress (0-1) while a blow is coming; the blow lands
  * at 70% of the attack clip.
  */
-export function poseGltfUnit(v: GltfUnitParts, state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload', now: number, swing: number | null, walkRate: number): void {
+/** How long one animation blends into the next (seconds). */
+const BLEND = 0.14;
+
+export function poseGltfUnit(v: GltfUnitParts, state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload', now: number, swing: number | null, walkRate: number, id = 0): void {
   const a = v.actions[state] ?? v.actions.idle;
   if (!a) return;
   if (v.current !== a) {
-    v.current?.stop();
-    a.play();
+    // Blend out of the previous clip (held where it was) instead of snapping to the new one.
+    if (v.fading && v.fading !== a) v.fading.stop();
+    v.fading = v.current && v.current !== a ? v.current : undefined;
+    v.fadeAt = now;
+    if (!a.isRunning()) a.play();
     v.current = a;
   }
   const dur = a.getClip().duration;
+  // Each unit has its own place in the walk and idle cycles, so a squad does not march in lockstep.
+  const offset = ((id * 0.6180339) % 1) * dur;
   let t: number;
   if (state === 'attack') {
     if (swing !== null) {
       t = swing * 0.7 * dur;
       if (swing >= 0.99) v.struckAt = now;
     } else t = Math.min(dur * 0.999, 0.7 * dur + (now - v.struckAt));
-  } else if (state === 'walk') t = (now * walkRate) % dur;
-  else t = now % dur;
+  } else if (state === 'walk') {
+    // Walking: advance by the distance covered, so the feet keep pace with the ground.
+    v.walkT = ((v.walkT ?? offset) + Math.max(0, now - (v.walkAt ?? now)) * walkRate) % dur;
+    t = v.walkT;
+  } else t = (now + offset) % dur;
+  v.walkAt = now;
   a.time = t;
+  const k = v.fading ? Math.min(1, (now - (v.fadeAt ?? now)) / BLEND) : 1;
+  a.setEffectiveWeight(k);
+  if (v.fading) {
+    if (k >= 1) {
+      v.fading.stop();
+      v.fading = undefined;
+    } else v.fading.setEffectiveWeight(1 - k);
+  }
   v.mixer.update(0);
+}
+
+/**
+ * How tall each unit's model stands (scene units), measured once from its first copy: the body,
+ * not a raised lance or pennant. Health bars and rank badges sit just above it.
+ */
+export const UNIT_TOPS = new Map<string, number>();
+const PROPS = new Set(['weapon', 'pennant', 'bow', 'tool', 'sling', 'gun']);
+export function measureTop(type: string, root: THREE.Object3D): void {
+  if (UNIT_TOPS.has(type)) return;
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const b = new THREE.Box3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (let p: THREE.Object3D | null = m; p && p !== root; p = p.parent) if (PROPS.has(p.name)) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    b.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+    box.union(b);
+  });
+  if (!box.isEmpty()) UNIT_TOPS.set(type, box.max.y - root.position.y);
 }

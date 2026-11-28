@@ -39,7 +39,10 @@ def leaf_cloak(F, length=0.55, flare=0.1, rows=5, seed=1):
             ang = a + rnd.uniform(-0.05, 0.05)
             x, y = math.cos(ang) * radius, math.sin(ang) * radius * 0.95 + 0.02
             w = (0.1 + 0.03 * t) * b
-            h = 0.2 + 0.05 * t
+            # Long cloaks stop short of the ground: no leaf tip ever pokes below the feet.
+            h = min(0.2 + 0.05 * t, z - 0.06)
+            if h < 0.06:
+                continue
             # Leaves face outward from the body, tip down, a little tilted.
             big_leaf(f'cloak{r}_{i}', ch, (x, y, z), w, h, rnd.choice(LEAVES), rot=(math.pi + rnd.uniform(-0.15, 0.15), 0, ang - math.pi / 2 + rnd.uniform(-0.1, 0.1)))
     # The cloak's shoulder line: a ring of leaves over the collar.
@@ -117,8 +120,8 @@ def spear(F, glow=False):
     w = pivot('weapon', hd, (hx, hy, hz))
     w.rotation_euler = (0.42, 0, 0)  # upright, leaning a little forward
     F.p['weapon'] = w
-    tube('haft', 0.013, 0.015, 1.15, mat('matte', BARK_D), w, at=(hx, hy, hz - 0.42), segs=8)
-    pts = [(hx + 0.017 * math.cos(t * 1.7), hy + 0.017 * math.sin(t * 1.7), hz - 0.35 + t * 0.06) for t in range(16)]
+    tube('haft', 0.013, 0.015, 1.0, mat('matte', BARK_D), w, at=(hx, hy, hz - 0.27), segs=8)
+    pts = [(hx + 0.017 * math.cos(t * 1.7), hy + 0.017 * math.sin(t * 1.7), hz - 0.22 + t * 0.055) for t in range(16)]
     curve_tube('haftVine', pts, 0.005, mat('glow', VINE_GLOW) if glow else mat('matte', '#5a7a26'), w)
     top = hz + 0.72
     extrude('spearHead', [(-0.04, 0.0), (0.04, 0.0), (0.03, 0.05), (0.055, 0.075), (0.016, 0.13), (0.0, 0.25), (-0.016, 0.13), (-0.055, 0.075), (-0.03, 0.05)], 0.014, mat('metal', '#cfd8c6'), w, at=(hx, hy + 0.007, top), bevel=0.004)

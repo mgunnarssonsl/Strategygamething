@@ -37,7 +37,7 @@ def great_hammer(F):
     hd, trim, steel = F['hand.R'], mat('gold', TRIM), mat('metal', KN.STEEL)
     hx, hy, hz = hand_at(F, 'R')
     w = pivot('weapon', hd, (hx, hy, hz))
-    w.rotation_euler = (math.pi - 0.35, 0, 0)  # carried hanging at the side, head low
+    w.rotation_euler = (-0.3, 0, 0)  # carried upright at the side, head by the shoulder (a hanging head dug into the ground)
     F.p['weapon'] = w
     tube('haft', 0.02, 0.02, 0.6, mat('matte', LEATHER_D), w, at=(hx, hy, hz - 0.12), segs=8)
     for i, z in enumerate((-0.1, 0.12, 0.3)):
@@ -59,7 +59,6 @@ def marshal():
     crown_on_head(F)
     # A long team cape with a big gold crown on the back.
     KN.CR_cape(F, w=0.42, h=0.66)
-    extrude('capeCrown', crown_outline(0.16, 0.11), 0.01, mat('gold', TRIM), F['chest'], at=(0, 0.27, 0.38), rot=(0, 0, math.pi), bevel=0.003)
     torus('capeCollar', 0.11 * F.bulk, 0.02, mat('team'), F['chest'], at=(0, 0.0, NECK - 0.01), scale=(1, 0.9, 1), segs=20, rsegs=6)
     KN.kite_shield(F)
     great_hammer(F)
@@ -233,7 +232,7 @@ def speaker():
     w = pivot('weapon', hd, (hx, hy, hz))
     w.rotation_euler = (0.32, 0, 0)
     F.p['weapon'] = w
-    curve_tube('staff', [(hx, hy, hz - 0.42), (hx + 0.015, hy, hz), (hx - 0.015, hy, hz + 0.35), (hx, hy, hz + 0.6)], 0.02, mat('matte', '#6e4626'), w, taper=[0.8, 1.0, 1.0, 1.2])
+    curve_tube('staff', [(hx, hy, hz - 0.2), (hx + 0.015, hy, hz), (hx - 0.015, hy, hz + 0.35), (hx, hy, hz + 0.6)], 0.02, mat('matte', '#6e4626'), w, taper=[0.8, 1.0, 1.0, 1.2])
     for i in range(4):
         a = 2 * math.pi * i / 4 + 0.4
         curve_tube(f'branch{i}', [(hx, hy, hz + 0.6), (hx + math.cos(a) * 0.07, hy + math.sin(a) * 0.07, hz + 0.68), (hx + math.cos(a) * 0.05, hy + math.sin(a) * 0.05, hz + 0.8), (hx + math.cos(a + 1) * 0.015, hy + math.sin(a + 1) * 0.015, hz + 0.84)], 0.01, mat('matte', '#6e4626'), w, taper=[1.0, 0.9, 0.6, 0.3])

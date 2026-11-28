@@ -2,6 +2,7 @@
 // it), keeps one view object per entity, animates units from their orders,
 // and answers picking queries for the input layer.
 
+import { woodCarry } from '../sim/tech';
 import { teamColor } from '../ui/view';
 import * as THREE from 'three';
 import type { ClientState } from '../input/client';
@@ -15,7 +16,7 @@ import { TERRAIN } from '../sim/types';
 import { CameraRig } from './cameraRig';
 import { FogTexture, withFog } from './fog';
 import { isKitMaterial, kitMaterial } from './kit';
-import { loadUnitModels, poseGltfUnit, type GltfUnitParts } from './gltfUnits';
+import { loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop } from './gltfUnits';
 import { STATIC_MODELS, hasStatic, loadStaticModels, makeMineStatic } from './gltfStatic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { beamTexture, crossTexture, moveArrowGeometry, ringTexture } from './fx';
@@ -1225,6 +1226,7 @@ export class World3D {
     if (!v) {
       const team = teamColor(this.game, u.owner);
       v = makeUnit(u.type, team);
+      measureTop(u.type, v.root);
       v.root.userData.entityId = u.id;
       v.root.userData.unitType = u.type;
       if (!this.game.state.players[u.owner]?.neutral) {
@@ -1256,7 +1258,11 @@ export class World3D {
     v.root.rotation.y += d * 0.35;
 
     const o = u.order;
-    const moving = u.move?.state === 'moving' && (u.x !== u.px || u.y !== u.py);
+    // Animate by what the unit actually does, not by its orders: a unit wedged in a crowd does
+    // not walk on the spot, and one shoved aside (or still walking into range) does not glide.
+    const step = Math.hypot(u.x - u.px, u.y - u.py) * 20; // tiles per second this tick
+    const pace = CONFIG.units[u.type].speed;
+    const moving = step > pace * 0.25;
     const working = (o?.type === 'gather' && o.phase === 'working') || (o?.type === 'build' && o.phase === 'building') || (o?.type === 'repair' && o.phase === 'repairing');
     const windup = secondsToTicks(CONFIG.units[u.type].attack.windup);
     if ('mixer' in v) {
@@ -1265,12 +1271,12 @@ export class World3D {
       const swing = u.swing > 0 ? Math.max(0, Math.min(1, 1 - (u.swing - alpha) / windup)) : null;
       const fighting = swing !== null || (u.cooldown > 0 && attacking(u));
       // Holding still to do something: casting, Take Aim, mounting, changing form.
-      const preparing = o?.type === 'cast' || (o?.type === 'skill' && o.phase === 'prepare') || (o?.type === 'mount' && o.phase === 'mounting');
+      const preparing = !moving && (o?.type === 'cast' || (o?.type === 'skill' && o.phase === 'prepare') || (o?.type === 'mount' && o.phase === 'mounting'));
       // Musketeers reload after the shot's recoil has played.
       const reloadTicks = secondsToTicks(CONFIG.units[u.type].attack.cooldown) - windup;
       const reloading = !!g.actions.reload && swing === null && u.cooldown > 0 && u.cooldown < reloadTicks - 10 && !moving;
       const state = preparing && g.actions.cast ? 'cast' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (g.actions.work ? 'work' : 'attack') : 'idle';
-      poseGltfUnit(g, state, now, swing, (u.dash ? u.dash.speed : CONFIG.units[u.type].speed) / 3);
+      poseGltfUnit(g, state, now, swing, (u.dash ? u.dash.speed : Math.min(step, pace * 1.6)) / 3, u.id);
       const hitAt = this.flinches.get(u.id);
       if (hitAt !== undefined && now - hitAt < 0.18) g.body.rotation.x = -0.18 * (1 - (now - hitAt) / 0.18);
       else {
@@ -1282,7 +1288,7 @@ export class World3D {
       g.axeHead.visible = mode === 'axe';
       g.hammerHead.visible = mode === 'hammer';
       g.goldSack.visible = u.carry.res === 'gold' && u.carry.amount > 0;
-      const logsShown = u.carry.res === 'wood' ? Math.ceil((u.carry.amount / CONFIG.units.worker.carryWood) * 3) : 0;
+      const logsShown = u.carry.res === 'wood' ? Math.ceil((u.carry.amount / woodCarry(this.game, u.owner)) * 3) : 0;
       g.logs.forEach((l, i) => (l.visible = i < logsShown));
       return;
     }
@@ -1365,7 +1371,7 @@ export class World3D {
     }
     if (v.bow) v.bow.rotation.x = -(v.armL?.rotation.x ?? 0);
     v.goldSack.visible = u.carry.res === 'gold' && u.carry.amount > 0;
-    const logs = u.carry.res === 'wood' ? Math.ceil((u.carry.amount / CONFIG.units.worker.carryWood) * 3) : 0;
+    const logs = u.carry.res === 'wood' ? Math.ceil((u.carry.amount / woodCarry(this.game, u.owner)) * 3) : 0;
     v.logs.forEach((l, i) => (l.visible = i < logs));
   }
 

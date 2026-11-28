@@ -2,6 +2,7 @@
 // progress bars, mine occupancy pips, floating delivery numbers and the
 // selection box. Positions come from projecting 3D points through the camera.
 
+import { UNIT_TOPS } from './gltfUnits';
 import { isHealer } from '../sim/factions';
 import { hpColor, teamColor, view } from '../ui/view';
 import type { ClientState } from '../input/client';
@@ -271,16 +272,18 @@ export class Overlay {
         if (e.hidden) continue;
         const x = e.px + (e.x - e.px) * alpha;
         const y = e.py + (e.y - e.py) * alpha;
-        if (e.stun > 0) this.marker(x, y, 1.75, '✦ ✦', '#ffe36a');
+        // Bars, badges and markers stack just above the model's own height.
+        const top = UNIT_TOPS.get(e.type) ?? (e.type === 'hero' ? 1.55 : 1.1);
+        if (e.stun > 0) this.marker(x, y, top + 0.55, '✦ ✦', '#ffe36a');
         if (e.hero) {
           // Heroes always show health, mana and level.
-          const head = e.type === 'hero' ? 1.7 : 1.25;
+          const head = top + 0.18;
           this.bar(x, y, head, 40, e.hp / e.maxHp, hpColor(e.hp / e.maxHp), `Lv ${e.hero.level}`, teamColor(game, e.owner));
           this.bar(x, y, head - 0.12, 40, e.hero.mana / e.hero.maxMana, '#5a8cff');
           continue;
         }
         // Veterans wear their rank: gold chevrons (a diamond above for specialists and riders).
-        if (isTroop(e.type) && rankOf(e) > 0) this.rankBadge(x, y, isMounted(e.type) ? 1.75 : 1.42, rankOf(e), isSpecialist(e.type) || isMounted(e.type));
+        if (isTroop(e.type) && rankOf(e) > 0) this.rankBadge(x, y, top + 0.36, rankOf(e), isSpecialist(e.type) || isMounted(e.type));
         // Take Aim: a red line to the target and a closing ring around it, for everyone who can see it.
         if (e.order?.type === 'skill' && e.order.skill === 'aim' && e.order.phase === 'prepare') {
           const t = game.unit(e.order.targetId);
@@ -289,8 +292,8 @@ export class Overlay {
         // Health bars per the settings: always, when hurt or selected, or selected only.
         const show = view.healthBars === 'always' || selected.has(e.id) || (view.healthBars === 'damaged' && e.hp < e.maxHp);
         if (!show) continue;
-        this.bar(x, y, 1.25, 30, e.hp / e.maxHp, hpColor(e.hp / e.maxHp), undefined, teamColor(game, e.owner));
-        if (isHealer(e.type)) this.bar(x, y, 1.13, 30, e.mana / CONFIG.cleric.mana, '#5a8cff');
+        this.bar(x, y, top + 0.15, 30, e.hp / e.maxHp, hpColor(e.hp / e.maxHp), undefined, teamColor(game, e.owner));
+        if (isHealer(e.type)) this.bar(x, y, top + 0.04, 30, e.mana / CONFIG.cleric.mana, '#5a8cff');
       } else if (e.kind === 'building') {
         const top = e.w * 0.75 + 0.6;
         if (e.progress < 1 && e.owner === client.player) {
