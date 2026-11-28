@@ -16,7 +16,7 @@ import { TERRAIN } from '../sim/types';
 import { CameraRig } from './cameraRig';
 import { FogTexture, withFog } from './fog';
 import { isKitMaterial, kitMaterial } from './kit';
-import { loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop } from './gltfUnits';
+import { loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop, measureStride, UNIT_STRIDE, MAX_CYCLES } from './gltfUnits';
 import { STATIC_MODELS, hasStatic, loadStaticModels, makeMineStatic } from './gltfStatic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { beamTexture, crossTexture, moveArrowGeometry, ringTexture } from './fx';
@@ -1277,6 +1277,7 @@ export class World3D {
       const team = teamColor(this.game, u.owner);
       v = makeUnit(u.type, team);
       measureTop(u.type, v.root);
+      if ('mixer' in v) measureStride(u.type, v as GltfUnitParts);
       v.root.userData.entityId = u.id;
       v.root.userData.unitType = u.type;
       if (!this.game.state.players[u.owner]?.neutral) {
@@ -1327,7 +1328,11 @@ export class World3D {
       const reloadTicks = secondsToTicks(CONFIG.units[u.type].attack.cooldown) - windup;
       const reloading = !!g.actions.reload && swing === null && u.cooldown > 0 && u.cooldown < reloadTicks - 10 && !moving;
       const state = preparing && g.actions.cast ? 'cast' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (g.actions.work ? 'work' : 'attack') : 'idle';
-      poseGltfUnit(g, state, now, swing, (u.dash ? u.dash.speed : Math.min(step, pace * 1.6)) / 3, u.id);
+      // Feet stay planted: the walk plays as fast as the ground goes by under the model's stride.
+      const stride = UNIT_STRIDE.get(u.type) || 3;
+      const walkDur = g.actions.walk?.getClip().duration ?? 1;
+      const rate = Math.min((u.dash ? u.dash.speed : Math.min(step, pace * 1.6)) / stride, MAX_CYCLES * walkDur);
+      poseGltfUnit(g, state, now, swing, rate, u.id);
       const hitAt = this.flinches.get(u.id);
       if (hitAt !== undefined && now - hitAt < 0.18) g.body.rotation.x = -0.18 * (1 - (now - hitAt) / 0.18);
       else {

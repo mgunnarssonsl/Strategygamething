@@ -50,9 +50,9 @@ class Figure:
     # Gait styles: stride, knee lift, arm swing, twist, bob, forward lean, side roll, breath.
     STYLES = {
         'normal': (0.5, 0.55, 0.35, 0.08, 0.018, 0.06, 0.0, 1.0),
-        'heavy': (0.3, 0.35, 0.16, 0.12, 0.045, 0.2, 0.07, 2.2),   # lumbering giants: short stomps, rocking, hunched
-        'stout': (0.38, 0.45, 0.3, 0.06, 0.026, 0.03, 0.09, 1.3),  # a waddle
-        'robed': (0.34, 0.35, 0.1, 0.04, 0.01, 0.03, 0.0, 0.8),    # small steps, arms quiet
+        'heavy': (0.42, 0.5, 0.2, 0.12, 0.05, 0.2, 0.07, 2.2),   # lumbering giants: short stomps, rocking, hunched
+        'stout': (0.46, 0.5, 0.32, 0.06, 0.026, 0.03, 0.09, 1.3),  # a waddle
+        'robed': (0.42, 0.42, 0.14, 0.04, 0.012, 0.03, 0.0, 0.8),    # small steps, arms quiet
         'light': (0.56, 0.7, 0.42, 0.1, 0.026, 0.18, 0.0, 1.0),    # quick and crouched
     }
 

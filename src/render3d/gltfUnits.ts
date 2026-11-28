@@ -319,3 +319,81 @@ export function measureTop(type: string, root: THREE.Object3D): void {
   });
   if (!box.isEmpty()) UNIT_TOPS.set(type, box.max.y - root.position.y);
 }
+
+/**
+ * How far the ground moves under a planted foot per second of each unit's walk clip (scene
+ * units), measured once from its first copy. Walk playback is scaled by it so feet stay planted
+ * instead of skating: the sole of each foot (or hoof) is found from the joints it is bound to,
+ * and its slide backward is averaged while it is down.
+ */
+export const UNIT_STRIDE = new Map<string, number>();
+export const UNIT_CAPPED = new Set<string>();
+/** The fastest a walk cycle plays (cycles per second) before legs blur. */
+export const MAX_CYCLES = 3;
+(globalThis as { __unitStride?: Map<string, number> }).__unitStride = UNIT_STRIDE; // for the dev probes
+export function measureStride(type: string, v: GltfUnitParts): void {
+  if (UNIT_STRIDE.has(type)) return;
+  const a = v.actions.walk;
+  UNIT_STRIDE.set(type, 0);
+  if (!a) return;
+  const tmp = new THREE.Vector3();
+  const was = v.current;
+  for (const x of Object.values(v.actions)) x?.stop();
+  a.play();
+  a.setEffectiveWeight(1);
+  const dur = a.getClip().duration;
+  const pose = (t: number) => {
+    a.time = t;
+    v.mixer.update(0);
+    v.root.updateMatrixWorld(true);
+  };
+  pose(0);
+  const soles: Array<[THREE.SkinnedMesh, number]> = [];
+  let beast = false;
+  v.root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    const si = m.geometry.attributes.skinIndex;
+    const sw = m.geometry.attributes.skinWeight;
+    m.skeleton.bones.forEach((bone, bi) => {
+      if (!/^(foot[LR]|lower(FL|FR|HL|HR))$/.test(bone.name)) return;
+      if (bone.name.startsWith('lower')) beast = true;
+      let best = -1;
+      let low = Infinity;
+      for (let i = 0; i < si.count; i++) {
+        if (si.getX(i) !== bi || sw.getX(i) < 0.5) continue;
+        m.getVertexPosition(i, tmp).applyMatrix4(m.matrixWorld);
+        if (tmp.y < low) {
+          low = tmp.y;
+          best = i;
+        }
+      }
+      if (best >= 0) soles.push([m, best]);
+    });
+  });
+  const N = 64;
+  const track = soles.map(() => [] as Array<[number, number]>);
+  for (let s = 0; s <= N; s++) {
+    pose((dur * s) / N);
+    soles.forEach(([m, i], k) => {
+      m.getVertexPosition(i, tmp).applyMatrix4(m.matrixWorld);
+      track[k].push([tmp.y, tmp.z]);
+    });
+  }
+  let sum = 0;
+  let n = 0;
+  for (const tr of track) {
+    const ymin = Math.min(...tr.map((q) => q[0]));
+    for (let s = 1; s < tr.length; s++)
+      if (tr[s][0] < ymin + 0.03 && tr[s - 1][0] < ymin + 0.03) {
+        sum += Math.abs(tr[s][1] - tr[s - 1][1]);
+        n++;
+      }
+  }
+  a.stop();
+  if (was) was.play();
+  if (n) UNIT_STRIDE.set(type, ((sum / n) * N) / dur);
+  // Four-legged gaits are short for their speed: matching the ground exactly would blur the legs,
+  // so their walk is capped at a natural pace (see MAX_CYCLES).
+  if (beast) UNIT_CAPPED.add(type);
+}
