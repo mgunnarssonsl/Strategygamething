@@ -17,7 +17,7 @@ const MAX_MINUTES = 30;
 const levels = (process.env.LEVELS?.split(',') ?? ['normal', 'hard']) as Difficulty[];
 const styles = (process.env.STYLES?.split(',') ?? ['balanced']) as StyleId[];
 const maps = process.env.MAPS?.split(',') ?? MAPS.map((m) => m.id);
-const tally = new Map<string, { crown: number; wild: number; none: number; minutes: number }>();
+const tally = new Map<string, Record<string, number>>();
 
 describe('faction balance', () => {
   for (const level of levels)
@@ -35,7 +35,7 @@ describe('faction balance', () => {
                 for (const ai of ais) ai.update(g);
               }
               const key = `${level} ${style}`;
-              const row = tally.get(key) ?? { crown: 0, wild: 0, none: 0, minutes: 0 };
+              const row: Record<string, number> = tally.get(key) ?? { crown: 0, wild: 0, myr: 0, none: 0, minutes: 0 };
               const w = g.state.outcome?.winner;
               const winner = w === undefined || w === null ? 'none' : factions[w];
               row[winner]++;

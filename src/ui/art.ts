@@ -31,6 +31,8 @@ const SKILL_ART: Record<SkillId, string> = {
   stance: 'r/armor2',
   barkshield: 'a/barkskin',
   root: 'a/entangle',
+  brace: 's/brace',
+  tailsweep: 's/tailsweep',
 };
 export const skillArt = (s: SkillId) => `${base}/${SKILL_ART[s]}.webp`;
 /** Mounting: the rider pair it makes. */

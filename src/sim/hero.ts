@@ -11,7 +11,8 @@ import { itemBonus } from './items';
 import { distToRect } from './movement';
 import type { Building, HeroRecord, HeroState, Order, Unit } from './types';
 import { datan2, len } from './dmath';
-import { interrupt } from './elite';
+import { dashEnd, interrupt } from './elite';
+import { castZone, piercingJavelin, plunderFor, setTrap } from './myrclan';
 
 type CastOrder = Extract<Order, { type: 'cast' }>;
 
@@ -107,7 +108,7 @@ function xpValue(victim: Unit): number {
 export function onKill(game: Game, killer: number, victim: Unit | Building): void {
   const kp = game.state.players[killer];
   if (!kp || victim.kind !== 'unit') return;
-  const bounty = CONFIG.units[victim.type].bounty;
+  const bounty = CONFIG.units[victim.type].bounty + plunderFor(game, killer, victim);
   if (bounty > 0) {
     kp.gold += bounty;
     kp.stats.bounty += bounty;
@@ -209,7 +210,7 @@ export function updateCast(game: Game, u: Unit, o: CastOrder): void {
   const at = t ?? (def.target === 'point' ? { x: o.x, y: o.y } : null);
   if (at) {
     const d = len(at.x - u.x, at.y - u.y) - u.radius - (t ? t.radius : 0);
-    if (d > def.range) {
+    if (d > def.range && def.effect !== 'dash') {
       const g = u.move?.goal;
       if (!g || g.kind !== 'point' || len(g.x - at.x, g.y - at.y) > 0.75 || u.move?.state !== 'moving') {
         u.move = null;
@@ -287,6 +288,27 @@ function cast(game: Game, u: Unit, ability: AbilityId, t: Unit | null, at: { x: 
       break;
     case 'reveal':
       game.state.reveals.push({ owner: u.owner, x: at.x, y: at.y, radius: def.radius, until });
+      break;
+    // ---- Myrclan (sim/myrclan.ts) ----
+    case 'dash': {
+      const end = dashEnd(game, u, at.x, at.y, def.range);
+      u.dash = { skill: 'charge', x: end.x, y: end.y, targetId: -1, speed: def.projectileSpeed, hit: [], power: def.damage[r], stun: secondsToTicks(def.stun[r]), radius: def.radius, cap: def.bonus[r] };
+      u.swing = 0;
+      break;
+    }
+    case 'endure':
+      addBuff(u, 'endure', until, def.bonus[r]);
+      break;
+    case 'pierce':
+      piercingJavelin(game, u, def, r, at.x, at.y);
+      break;
+    case 'trap':
+      setTrap(game, u, def, r, at.x, at.y);
+      break;
+    case 'mist':
+    case 'bog':
+    case 'spirits':
+      castZone(game, u, def.effect, def, r, at.x, at.y);
       break;
   }
   game.emit({ type: 'cast', player: u.owner, id: u.id, ability, targetId: t?.id ?? -1, x: at.x, y: at.y });

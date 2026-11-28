@@ -2,6 +2,7 @@
 // and advances the simulation one fixed tick at a time. Rendering, input and
 // AI never mutate state directly; they submit Commands.
 
+import { updateZones } from './myrclan';
 import { updateScenario } from './scenarios';
 import { isCustomMap, registerMap, type MapDef } from './maps';
 import { DEFAULT_RULES, isDefaultRules, rulesOf, type MatchRules } from './rules';
@@ -103,6 +104,7 @@ export class Game {
       items: [],
       camps: [],
       reveals: [],
+      zones: [],
       memory: [],
       history: [],
     };
@@ -527,6 +529,7 @@ export class Game {
       u.py = u.y;
     }
     updateStatus(this, units);
+    updateZones(this);
     updatePrayers(this, units);
     updateFountains(this);
     updateRegrowth(this);

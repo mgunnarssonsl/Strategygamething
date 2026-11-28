@@ -8,11 +8,17 @@
 //                    weak while growing), harvest wood without felling trees
 //                    (slower), and everything regrows damage when left alone.
 //                    Units are cheaper and lighter one-on-one.
+//   Myrclan        - swamp clans of beast-folk. Scavengers raise buildings by
+//                    hand, like the Crown. Bodies are big (more health) but
+//                    armour is light; every enemy soldier they kill pays
+//                    plunder gold (CONFIG.myr.plunder). Strong lines (Boar
+//                    Guards counter riders, the Minotaur cleaves), slow
+//                    overall: kiting and armour-piercing ranged fire hurt them.
 
 import { CONFIG, type BuildingType, type ResearchId, type UnitType } from './config';
 
-export type FactionId = 'crown' | 'wild';
-export const FACTIONS: FactionId[] = ['crown', 'wild'];
+export type FactionId = 'crown' | 'wild' | 'myr';
+export const FACTIONS: FactionId[] = ['crown', 'wild', 'myr'];
 
 /**
  * Roles shared by both factions, named after the Crown's buildings and
@@ -61,6 +67,17 @@ export const FACTION: Record<FactionId, Faction> = {
     upgrades: { weapons: ['thorns1', 'thorns2', 'thorns3'], armor: ['bark1', 'bark2', 'bark3'], carryWood: 'sapflow', carryGold: null, range: 'longthorn', heal: 'bloom' },
     rangeUnit: 'slinger',
   },
+  myr: {
+    name: 'Myrclan',
+    blurb: 'Swamp clans of beast-folk. Scavengers raise mud-and-timber halls; big, hardy bodies with light armour, and plunder gold for every enemy soldier slain.',
+    construction: 'raise',
+    buildings: { hq: 'clanhall', farm: 'burrow', lumbermill: 'timberyard', barracks: 'warcamp', tower: 'bonewatch', altar: 'shrine', smithy: 'scrapforge', chapel: 'brewhut', workshop: 'ogrepit' },
+    units: { worker: 'scavenger', melee: 'boarguard', ranged: 'gnoll', scout: 'marshscout', cavalry: 'boarrider', support: 'toadshaman', siege: 'ogre' },
+    heroes: ['chieftain', 'huntmaster', 'oracle'],
+    tiers: ['warlodge', 'stronghold'],
+    upgrades: { weapons: ['scrap1', 'scrap2', 'scrap3'], armor: ['hide1', 'hide2', 'hide3'], carryWood: 'baskets', carryGold: 'sleds', range: 'javelins', heal: 'strongbrew' },
+    rangeUnit: 'gnoll',
+  },
 };
 
 /** Whose a unit type is (neutral camp guards belong to no one). */
@@ -92,17 +109,17 @@ export function buildingRole(t: BuildingType): BuildingRole | null {
 
 /** Gatherers and builders. */
 export function isWorker(t: UnitType): boolean {
-  return t === 'worker' || t === 'tender';
+  return UNIT_ROLE.get(t) === 'worker';
 }
 
 /** A faction's main hall: drop-off, flares, tiers, the base. */
 export function isHall(t: BuildingType): boolean {
-  return t === 'hq' || t === 'heartwood';
+  return BUILDING_ROLE.get(t) === 'hq';
 }
 
-/** Units that heal nearby allies on their own (Cleric, Mender). */
+/** Units that heal nearby allies on their own (Cleric, Mender, Toad Shaman). */
 export function isHealer(t: UnitType): boolean {
-  return t === 'cleric' || t === 'mender';
+  return UNIT_ROLE.get(t) === 'support';
 }
 
 /** Buildings a player of this faction can construct. */
@@ -111,8 +128,10 @@ export function buildableFor(f: FactionId): BuildingType[] {
 }
 
 /** Units and heroes that weapon and armor research improve. */
-const ARMED = new Set<UnitType>(['guard', 'archer', 'lancer', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'warden', 'huntress', 'speaker', 'rootcrusher']);
-const ARMORED = new Set<UnitType>(['guard', 'archer', 'lancer', 'cleric', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'mender', 'warden', 'huntress', 'speaker', 'rootcrusher']);
+const ARMED = new Set<UnitType>(['guard', 'archer', 'lancer', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'warden', 'huntress', 'speaker', 'rootcrusher',
+  'boarguard', 'gnoll', 'boarrider', 'ogre', 'minotaur', 'chieftain', 'huntmaster', 'oracle']);
+const ARMORED = new Set<UnitType>(['guard', 'archer', 'lancer', 'cleric', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'mender', 'warden', 'huntress', 'speaker', 'rootcrusher',
+  'boarguard', 'gnoll', 'boarrider', 'toadshaman', 'ogre', 'minotaur', 'chieftain', 'huntmaster', 'oracle']);
 export const upgradesWeapons = (t: UnitType) => ARMED.has(t);
 export const upgradesArmor = (t: UnitType) => ARMORED.has(t);
 

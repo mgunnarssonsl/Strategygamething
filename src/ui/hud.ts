@@ -93,7 +93,7 @@ export function unitStatus(game: Game, u: Unit): string {
   }
 }
 
-const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield' } as const;
+const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance' } as const;
 
 interface ActionDef {
   id: Action;
@@ -133,6 +133,15 @@ const BUILD_TIPS: Record<BuildingType, string> = {
   barkweaver: 'Barkweaver: researches thorn and bark upgrades and Deep Roots; veteran Thornguards specialize here. Needed for Stag Riders, Shapeshifters and Nature Wolves.',
   moonwell: 'Moonwell (tier II): trains Menders; researches Full Bloom.',
   rootpit: 'Root Pit (tier II): awakens Rootcrushers.',
+  clanhall: 'Clan Hall: accepts gold and wood, +10 population. Raised in place to a Warlodge (tier II) and a Great Stronghold (tier III). Build one near a distant mine to expand.',
+  burrow: 'Burrow Huts: +6 population (up to the match maximum).',
+  warcamp: 'War Camp: trains Boar Guards, Gnoll Hunters and Marsh Scouts, and Boar Riders, Minotaurs and Armored Lizards from tier II.',
+  timberyard: 'Timber Yard: accepts wood. Build it beside a forest. Enables Gnoll Hunters.',
+  bonewatch: 'Bone Watch: shoots enemies within 7 tiles.',
+  shrine: 'Ancestor Shrine: raises and revives your Myrclan heroes.',
+  scrapforge: 'Scrap Forge: researches weapon and hide upgrades; veteran Boar Guards specialize here. Needed for Boar Riders, Minotaurs and Armored Lizards.',
+  brewhut: 'Brew Hut (tier II): trains Toad Shamans; researches Strong Brew.',
+  ogrepit: 'Ogre Pit (tier II): trains Boulder Ogres.',
 };
 
 const TRAIN_TIPS: Record<UnitType, string> = {
@@ -172,6 +181,21 @@ const TRAIN_TIPS: Record<UnitType, string> = {
   barksentinel: '',
   wolfkeeper: '',
   wolfrider: '',
+  scavenger: 'Scrap Scavenger: gathers gold and wood and raises buildings by hand.',
+  boarguard: 'Boar Guard: big, hardy spear infantry with a shield. Its spear bites deep into riders and beasts (+50%). Holds the line; slow, and light armor for its size.',
+  gnoll: 'Gnoll Hunter: ranged; throws javelins 5.5 tiles. Shreds lightly armored units. Needs a Timber Yard.',
+  marshscout: 'Marsh Scout: a fast, sharp-eyed swamp lizard. It does not pick fights.',
+  boarrider: 'Boar Rider (tier II): cavalry on a great boar. Runs down Gnolls, Archers, healers and siege; loses to spears.',
+  toadshaman: 'Toad Shaman (tier II): support. Heals the most wounded nearby ally on its own while it has mana.',
+  ogre: 'Boulder Ogre (tier II): siege. Hurls boulders 6.5 tiles that crush buildings and splash clumps; cannot hit within 1.5 tiles. Tougher than a Mangonel, shorter reach.',
+  minotaur: 'Minotaur (tier II): signature line-breaker. Its great axe cleaves up to 3 enemies around its target. Big and slow: ranged units can kite it.',
+  armoredlizard: 'Armored Lizard (tier II): a low, plated beast, very hard to hurt and slow. A Lizard Keeper can ride it as a Lizard Rider.',
+  tusksentinel: '',
+  lizardkeeper: '',
+  lizardrider: '',
+  chieftain: 'Boar Chieftain (hero): frontline. Charge slams into enemies, Warcry rallies, Endurance shrugs off damage.',
+  huntmaster: 'Gnoll Huntmaster (hero): ranged hunter. Marked Prey focuses the pack, Piercing Javelin goes through a line, Snare sets hidden traps.',
+  oracle: 'Marsh Oracle (hero): caster and support. Healing Mist heals an area, Bog Field slows, Spirit Invocation strikes several enemies.',
 };
 
 const ACTIONS: ActionDef[] = [

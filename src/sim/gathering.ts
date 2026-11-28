@@ -362,7 +362,8 @@ function afterDelivery(game: Game, u: Unit, o: GatherOrder): void {
 
 /** Gathering numbers of this unit's type (Laborer or Tender). */
 function workerDef(u: Unit): { mineSeconds: number; chopSeconds: number; woodPerChop: number } {
-  return u.type === 'tender' ? CONFIG.units.tender : CONFIG.units.worker;
+  const d = CONFIG.units[u.type] as Partial<typeof CONFIG.units.worker>;
+  return d.mineSeconds !== undefined ? (d as typeof CONFIG.units.worker) : CONFIG.units.worker;
 }
 
 /** Thornwild harvesting leaves the tree standing. */

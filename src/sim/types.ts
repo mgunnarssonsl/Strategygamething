@@ -92,7 +92,7 @@ export interface HeroState {
  */
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */
-  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield';
+  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure';
   until: number;
   amount: number;
 }
@@ -356,6 +356,36 @@ export interface Dash {
   speed: number;
   /** Enemies already struck by this charge. */
   hit: number[];
+  /** A hero's Charge: the impact where it stops (damage, stun ticks, radius, most targets). */
+  power?: number;
+  stun?: number;
+  radius?: number;
+  cap?: number;
+}
+
+/**
+ * A timed effect on the ground (Myrclan heroes): a Snare trap waiting for prey, or the
+ * Marsh Oracle's Healing Mist, Bog Field or ancestor spirits. Never changes the terrain.
+ */
+export interface Zone {
+  id: number;
+  kind: 'trap' | 'mist' | 'bog' | 'spirits';
+  owner: number;
+  /** The hero that made it (its kills and experience). */
+  sourceId: number;
+  x: number;
+  y: number;
+  radius: number;
+  start: number;
+  until: number;
+  /** Mist: health per second. Spirits: damage per strike. Trap: damage when sprung. */
+  power: number;
+  /** Trap: ticks the prey is held. */
+  hold: number;
+  /** Bog and trap: slow share. */
+  slow: number;
+  /** Spirits: most enemies struck per second. */
+  cap: number;
 }
 
 export interface Projectile {
@@ -481,6 +511,8 @@ export interface GameState {
   camps: Camp[];
   /** Active Far Sight and Signal Flare reveals. */
   reveals: Reveal[];
+  /** Snare traps and ground zones (Myrclan heroes). */
+  zones: Zone[];
   /** Per player: enemy buildings as last seen. */
   memory: RememberedBuilding[][];
   /** Samples every CONFIG.match.historySeconds: [tick, one point per player]. */
@@ -488,6 +520,9 @@ export interface GameState {
 }
 
 export type GameEvent =
+  | { type: 'javelin'; player: number; id: number; x: number; y: number; tx: number; ty: number }
+  | { type: 'trapSprung'; player: number; id: number; x: number; y: number }
+  | { type: 'spirits'; player: number; x: number; y: number; targets: number[] }
   | { type: 'flare'; player: number; x: number; y: number }
   | { type: 'itemDropped'; id: number; item: ItemId; x: number; y: number }
   | { type: 'itemPicked'; player: number; hero: number; item: ItemId; x: number; y: number }

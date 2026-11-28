@@ -25,6 +25,7 @@ import { attackDef, dealDamage, isEnemy, targetable } from './combat';
 import { unitRole } from './factions';
 import type { Game } from './game';
 import { atRect, distToRect } from './movement';
+import { chargeImpact, tailSweep } from './myrclan';
 import type { Building, Order, Unit } from './types';
 import { datan2, dcos, dsin, len } from './dmath';
 
@@ -38,7 +39,7 @@ const V = () => CONFIG.veterancy;
 
 const SPECIALISTS = new Set<UnitType>(Object.keys(CONFIG.specialize) as SpecId[]);
 const MOUNTED = new Set<UnitType>(Object.keys(CONFIG.mounts) as MountedType[]);
-const ELITE_TROOPS = new Set<UnitType>(['musketeer', 'shifter', 'panther']);
+const ELITE_TROOPS = new Set<UnitType>(['musketeer', 'shifter', 'panther', 'minotaur']);
 /** Animals fight on their own but earn no experience (it belongs to riders). */
 const ANIMALS = new Set<UnitType>(Object.values(CONFIG.mounts).map((m) => m.animal as UnitType));
 /** Fire only standing still: a step during the wind-up spoils the shot. */
@@ -153,19 +154,22 @@ export function absorb(t: Unit, dmg: number): number {
 }
 
 export function stanceArmor(u: Unit): number {
-  return u.stance ? CONFIG.skills.stance.armor : 0;
+  // Brace protects by direction instead (see myrclan.braceFactor).
+  return u.stance && u.type !== 'tusksentinel' ? CONFIG.skills.stance.armor : 0;
 }
 
 /** Multiplier on walking speed: Shield Stance slows; roots and dashes stop normal walking. */
 export function speedFactor(u: Unit): number {
   if (u.dash) return 0;
   for (const b of u.buffs) if (b.kind === 'root') return 0;
-  return u.stance ? CONFIG.skills.stance.speed : 1;
+  if (!u.stance) return 1;
+  return u.type === 'tusksentinel' ? CONFIG.skills.brace.speed : CONFIG.skills.stance.speed;
 }
 
 /** Extra share of attack cooldown (Shield Stance). */
 export function attackSlow(u: Unit): number {
-  return u.stance ? CONFIG.skills.stance.attackSlow : 0;
+  if (!u.stance) return 0;
+  return u.type === 'tusksentinel' ? CONFIG.skills.brace.attackSlow : CONFIG.skills.stance.attackSlow;
 }
 
 /** A stun or knock-down breaks whatever the unit was preparing. */
@@ -414,9 +418,9 @@ export function orderSkill(game: Game, u: Unit, skill: SkillId, targetId: number
     return;
   }
   const tick = game.state.tick;
-  if (skill === 'stance') {
+  if (skill === 'stance' || skill === 'brace') {
     u.stance = !u.stance;
-    u.ready.stance = tick + secondsToTicks(CONFIG.skills.stance.cooldown);
+    u.ready[skill] = tick + secondsToTicks(CONFIG.skills[skill].cooldown);
     game.emit({ type: 'skill', player: u.owner, id: u.id, skill, phase: 'fire', targetId: -1, x: u.x, y: u.y });
     return;
   }
@@ -497,6 +501,12 @@ export function updateSkill(game: Game, u: Unit, o: SkillOrder): void {
     case 'leap':
     case 'pounce':
       startDash(game, u, o.skill, at!.x, at!.y, t ? t.id : -1);
+      return;
+    case 'tailsweep':
+      u.ready.tailsweep = tick + secondsToTicks(CONFIG.skills.tailsweep.cooldown);
+      tailSweep(game, u);
+      game.emit({ type: 'skill', player: u.owner, id: u.id, skill: 'tailsweep', phase: 'fire', targetId: -1, x: u.x, y: u.y });
+      u.order = null;
       return;
     default:
       u.order = null;
@@ -625,7 +635,7 @@ export function updateDashes(game: Game, units: readonly Unit[]): void {
     }
     u.x = nx;
     u.y = ny;
-    if (d.skill === 'charge') chargeHits(game, u, tx, ty);
+    if (d.skill === 'charge' && !d.power) chargeHits(game, u, tx, ty);
     if (d.skill === 'pounce' && target && len(target.x - u.x, target.y - u.y) - target.radius - u.radius <= 0.15) {
       landPounce(game, u, target);
       continue;
@@ -640,6 +650,8 @@ export function updateDashes(game: Game, units: readonly Unit[]): void {
 
 function endDash(game: Game, u: Unit): void {
   const d = u.dash!;
+  // A hero's Charge slams into whatever is where it stops.
+  if (d.power) chargeImpact(game, u);
   u.dash = null;
   if (d.skill === 'leap') {
     const l = CONFIG.skills.leap;

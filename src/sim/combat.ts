@@ -16,6 +16,7 @@
 // - Damage = raw x type multiplier (attack type vs armor type, see
 //   CONFIG.combat.typeTable), then reduced by armor.
 
+import { braceFactor, braces, cleave, endureFactor, versusBonus } from './myrclan';
 import { CONFIG, secondsToTicks, TICK_SECONDS, type AttackType, type UnitType } from './config';
 import type { Game } from './game';
 import { distToRect } from './movement';
@@ -245,9 +246,11 @@ export function updateCombatOrder(game: Game, u: Unit): void {
 
 /** Apply damage, emit feedback, trigger retaliation, and kill at 0 HP. */
 export function dealDamage(game: Game, attackerId: number, attackerOwner: number, t: Target, raw: number, type: AttackType): void {
-  let scale = t.kind === 'unit' ? 1 + buffAmount(t, 'mark') : 1;
+  let scale = t.kind === 'unit' ? (1 + buffAmount(t, 'mark')) * endureFactor(t) : 1;
+  // Brace (Tusk Sentinel): only blows and missiles from the front are blunted.
+  if (t.kind === 'unit' && braces(t)) scale *= braceFactor(t, game.get(attackerId) ?? null);
   // Shield Stance: arrows, shots, bolts and tower fire do half damage.
-  if (t.kind === 'unit' && t.stance) {
+  if (t.kind === 'unit' && t.stance && !braces(t)) {
     const a = game.unit(attackerId);
     if (!a || attackDef(a).projectileSpeed > 0) scale *= CONFIG.skills.stance.rangedTaken;
   }
@@ -297,6 +300,8 @@ interface Blow {
   targetId: number;
   damage: number;
   type: AttackType;
+  /** Cleave radius around the target (Minotaur), or 0. */
+  splash: number;
 }
 
 /**
@@ -331,9 +336,9 @@ export function updateCombat(game: Game, units: Unit[]): void {
     u.cooldown = Math.max(1, Math.round(secondsToTicks(def.cooldown) * (1 + buffAmount(u, 'slow') + attackSlow(u))) - secondsToTicks(def.windup));
     const t = game.get(u.swingTarget);
     if (!targetable(t) || gap(u, t) > attackRange(game, u) + CONFIG.combat.swingSlack) continue;
-    const damage = attackDamage(game, u);
+    const damage = attackDamage(game, u) * versusBonus(u, t);
     if (def.projectileSpeed > 0) launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
-    else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type });
+    else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type, splash: def.splash });
   }
 
   for (const b of game.buildings()) {
@@ -356,7 +361,10 @@ export function updateCombat(game: Game, units: Unit[]): void {
   const landings = updateProjectiles(game);
   for (const b of blows) {
     const t = game.get(b.targetId);
-    if (targetable(t)) dealDamage(game, b.sourceId, b.owner, t, b.damage, b.type);
+    if (!targetable(t)) continue;
+    dealDamage(game, b.sourceId, b.owner, t, b.damage, b.type);
+    const a = game.unit(b.sourceId);
+    if (b.splash > 0 && a && t.kind === 'unit') cleave(game, a, t, b.damage, b.type, b.splash);
   }
   for (const land of landings) land();
 }

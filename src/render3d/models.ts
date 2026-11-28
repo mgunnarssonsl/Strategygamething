@@ -103,6 +103,21 @@ const UNIT_BUILDERS: Record<UnitType, (team: string) => THREE.Group> = {
   wolfrider: WU.stagrider,
   shifter: WU.thornguard,
   panther: () => CU.wolf(),
+  scavenger: (t) => CU.laborer(t),
+  boarguard: CU.guard,
+  gnoll: CU.archer,
+  marshscout: () => CU.wolf(),
+  boarrider: CU.lancer,
+  toadshaman: CU.cleric,
+  ogre: () => CU.brute(),
+  minotaur: () => CU.brute(),
+  armoredlizard: () => CU.brute(),
+  tusksentinel: CU.guard,
+  lizardkeeper: CU.guard,
+  lizardrider: CU.lancer,
+  chieftain: CU.marshal,
+  huntmaster: CU.pathfinder,
+  oracle: CU.sage,
 };
 
 /** A unit model: built once per type and team colour, then cloned (shared geometry). */
@@ -132,6 +147,13 @@ export interface BuildingParts {
 const BUILDING_MODELS: Record<BuildingType, (team: string, tier: number) => THREE.Group> = {
   ...(CB.CROWN_BUILDINGS as Record<string, (team: string, tier: number) => THREE.Group>),
   ...(WB.WILD_BUILDINGS_NEW as Record<string, (team: string, tier: number) => THREE.Group>),
+  // Myrclan: stand-ins while the Blender models (b_clanhall ...) load.
+  ...Object.fromEntries(
+    (Object.entries({ clanhall: 'hq', burrow: 'farm', timberyard: 'lumbermill', warcamp: 'barracks', bonewatch: 'tower', shrine: 'altar', scrapforge: 'smithy', brewhut: 'chapel', ogrepit: 'workshop' }) as Array<[string, string]>).map(([m, c]) => [
+      m,
+      (CB.CROWN_BUILDINGS as Record<string, (team: string, tier: number) => THREE.Group>)[c],
+    ]),
+  ),
 } as Record<BuildingType, (team: string, tier: number) => THREE.Group>;
 
 /** The construction site for a footprint: Crown scaffolding or a Thornwild planting. */

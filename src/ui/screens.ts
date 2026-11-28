@@ -227,7 +227,7 @@ export class Screens {
       ...(Object.entries(CONFIG.ai.styles) as Array<[StyleId, (typeof CONFIG.ai.styles)[StyleId]]>).map(([id, st]) => ({ id, name: st.name, blurb: st.blurb })),
     ];
     const styleBlurb = (id: string) => styles.find((x) => x.id === id)!.blurb;
-    const heroArt: Record<FactionId, string> = { crown: 'art/u/hero.webp', wild: 'art/u/warden.webp' };
+    const heroArt: Record<FactionId, string> = { crown: 'art/u/hero.webp', wild: 'art/u/warden.webp', myr: 'art/u/chieftain.webp' };
     const moreOpen = pickedVs !== 'random' && pickedVs !== this.settings.faction ? false : !isDefaultRules(pickedRules) || pickedAdv !== 'none' || pickedStyle !== 'random';
     this.open(
       'start',
@@ -235,7 +235,7 @@ export class Screens {
       <div class="setup">
         <section>
           <h3>Your faction</h3>
-          <div class="cards two">
+          <div class="cards three">
             ${FACTIONS.map((f) => `<button data-f="${f}" class="card ${f === pickedFaction ? 'picked' : ''}"><img src="${heroArt[f]}" alt=""><b>${FACTION[f].name}</b><span>${FACTION[f].blurb}</span></button>`).join('')}
           </div>
         </section>
