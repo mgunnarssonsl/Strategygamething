@@ -2,6 +2,7 @@
 // number used by the rules goes through here, so upgrades, hero levels and
 // buffs apply consistently to every player.
 
+import { valorArmor } from './capstone';
 import { FACTION, upgradesArmor, upgradesWeapons } from './factions';
 import { CONFIG, isHeroType, type ArmorType, type AttackType, type BuildingType, type ResearchId } from './config';
 import { buffAmount } from './hero';
@@ -69,7 +70,7 @@ export function armorValue(game: Game, t: Unit | Building): number {
   let a: number = CONFIG.units[t.type].armor;
   if (upgradesArmor(t.type)) a += CONFIG.tech.armorBonus * levels(game, t.owner, upgrades(game, t.owner).armor);
   if (t.hero && isHeroType(t.type)) a += CONFIG.heroTypes[t.type].armorPerLevel * (t.hero.level - 1) + itemBonus(t, 'armor');
-  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t);
+  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t) + valorArmor(game, t);
 }
 
 /** A player's research, by what it does (their faction's names). */

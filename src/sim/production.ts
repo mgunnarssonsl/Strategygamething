@@ -2,6 +2,7 @@
 // building. The rules are listed on CONFIG.production and apply identically
 // to every player, human or computer.
 
+import { capstoneCount, isCapstone } from './capstone';
 import { isWorker } from './factions';
 import { CONFIG, isHeroType, secondsToTicks, type BuildingType, type ResearchId, type UnitType } from './config';
 import type { Game } from './game';
@@ -73,6 +74,8 @@ export function trainProblem(game: Game, player: number, b: Building, unit: Unit
   if (req) return req;
   const hp = heroProblem(game, player, unit);
   if (hp) return hp;
+  if (isCapstone(unit) && capstoneCount(game, player, unit) >= CONFIG.capstone.limit)
+    return `At most ${CONFIG.capstone.limit} ${CONFIG.units[unit].name}s.`;
   if (b.queue.length >= CONFIG.production.queueSize) return 'The queue is full.';
   const p = game.player(player);
   const c = trainCost(game, player, unit);

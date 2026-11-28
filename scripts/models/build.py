@@ -37,6 +37,8 @@ MODELS = {
     'stagrider': lambda: __import__('forest').stagrider(),
     'mender': lambda: __import__('thornfolk').mender(),
     'rootcrusher': lambda: __import__('treant').rootcrusher(),
+    'eldertreant': lambda: __import__('treant').eldertreant(),
+    'paladin': lambda: __import__('knight').paladin(),
     'warden': lambda: __import__('heroes').warden(),
     'huntress': lambda: __import__('heroes').huntress(),
     'speaker': lambda: __import__('heroes').speaker(),

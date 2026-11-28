@@ -34,6 +34,8 @@ export const GLTF_UNITS: Partial<Record<UnitType, number>> = {
   stagrider: 1.6,
   mender: 1.68,
   rootcrusher: 1.65,
+  paladin: 2.05,
+  eldertreant: 2.3,
   warden: 2.0,
   huntress: 1.92,
   speaker: 1.92,

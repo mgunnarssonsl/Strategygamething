@@ -378,6 +378,12 @@ punish a greedy expansion. Every number lives in `CONFIG.upkeep`,
   match starts with are never fresh; no other building changes.
 - **Raiding.** Lancers and Stag Riders deal 50% more damage to workers
   (Laborers and Tenders).
+- **Static defence.** Watch Towers and Thorn Spires deal 15% less damage
+  to soldiers (`CONFIG.defence.vsSoldiers`); against workers they hit as
+  before. They still stop raids, but win less of a real fight on their own.
+  The *Hold the Line* challenge sends fewer basic raiders per wave to match
+  (3 + 1.75 per wave number, down from 4 + 2); its chiefs and brutes are
+  unchanged.
 - **Computer opponent.** On Normal and Hard it holds its army just below
   the next upkeep threshold while it is safe, and crosses it once it is
   threatened or has 700 gold banked. Its journal says so. A style may opt
@@ -387,16 +393,59 @@ punish a greedy expansion. Every number lives in `CONFIG.upkeep`,
   - Tried and dropped: sending part of the army early at such an expansion.
     Over 120 computer matches it lost units to the defender and made the
     Raider weaker (35% to 23%).
-- **Measured effect** (120 computer-vs-computer matches, before → after):
-  - factions: Thornwild 57% → 48%, Crown 43% → 52%;
-  - seats: even before and after.
-  - Styles do not yet move the intended way:
-    - Warden 53% → 67%, Expander 57% → 60%;
-    - Raider 34% → 35%, Warlord 53% → 31%.
-  - Defenders still win most even fights. Weaker static defence or better
-    attack judgement is the next lever.
+- **Measured effect** (120 computer-vs-computer matches each):
+
+  | | Before | Upkeep and expansions | Plus weaker towers and capstones |
+  | --- | --- | --- | --- |
+  | Thornwild / Crown | 57 / 43% | 48 / 52% | 55 / 45% |
+  | Expander | 57% | 60% | 66% |
+  | Warden | 53% | 67% | 51% |
+  | Balanced | 48% | 44% | 58% |
+  | Raider | 34% | 35% | 38% |
+  | Warlord | 53% | 31% | 29% |
+
+  Weaker towers brought the defensive Warden back to even. The Expander
+  stays ahead and the Warlord, which pays the most upkeep, behind. A tower
+  cut of 25% was also tried: the Warden ended the same, but the Crown fell
+  to 37%. Per style these samples are 28–43 matches, so differences under
+  about 10 points may be chance.
 - **Saves and online.** Save format 5 fills the new fields (no hall in an
   older save is fresh). Protocol 3 keeps older clients out of a match.
+
+## Capstone units: the Paladin and the Elder Treant (1.2)
+
+Tier III used to unlock research only. Now each faction gets one capstone
+unit there: a big, expensive unit with an aura that changes how the army
+around it fights. Rules in `src/sim/capstone.ts`, numbers in
+`CONFIG.units` and `CONFIG.capstone`, tests in `tests/capstone.test.ts`.
+
+| | Paladin (Crown) | Elder Treant (Thornwild) |
+| --- | --- | --- |
+| From | Chapel (E), needs the Citadel | Root Pit (W), needs the Ancient |
+| Cost | 300 gold, 150 wood, 5 population | 250 gold, 220 wood, 5 population |
+| Health, armor | 1100, 5 heavy | 1500, 3 heavy |
+| Attack | 30 normal, melee, every 1.4 s | 55 siege, melee, every 2.4 s |
+| Speed | 2.9 | 2.1 |
+| Aura | *Aura of Valor*: allies within 6 tiles gain +2 armor | *Overgrowth*: Thornwild allies within 6 tiles keep regrowing at 1.5 x the normal rate even right after a hit |
+| Weak against | Archers and magic (heavy armor) | Archers and Slingers (heavy armor); slow, so it can be kited |
+
+- **At most two of each** per player, counting those in training.
+- Several Paladins do not stack their aura. Weapon and armor research
+  apply to both units.
+- **Computer opponent:** once at tier III it builds the Chapel or Root Pit
+  if it has none, and trains its capstone ahead of the rest of its army.
+  While it has none and is not under threat, it saves up for one. Hard now
+  goes for tier III at 13:00 (was 16:00), Normal at 16:00 (was never), Easy
+  never.
+- **How often the computer fields one:** rarely. Over 120 computer matches
+  only 5 Paladins and no Elder Treant were trained: most matches are
+  decided by 16 minutes, and late in a match the computer's gold goes to
+  fights, revivals and specializations. For now the capstones are mostly a
+  late-game choice for people.
+- **Models and art:** built in Blender like the other units
+  (`scripts/models/knight.py` `paladin`, `scripts/models/treant.py`
+  `eldertreant`). There is no design sheet for them yet, so their portraits
+  are renders of the models rather than cut from a sheet.
 
 ## Art: style A, classic RTS
 

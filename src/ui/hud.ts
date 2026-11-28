@@ -121,7 +121,7 @@ const BUILD_TIPS: Record<BuildingType, string> = {
   tower: 'Watch Tower: shoots enemies within 7 tiles.',
   altar: 'Hall of Valor: trains and revives your hero.',
   smithy: 'Blacksmith: researches weapon and armor upgrades; veteran Guards specialize here. Needed for Lancers, Musketeers and War Bears.',
-  chapel: 'Chapel (tier II): trains Clerics; researches Greater Healing.',
+  chapel: 'Chapel (tier II): trains Clerics; researches Greater Healing. From tier III, trains Paladins.',
   workshop: 'Siege Works (tier II): builds Mangonels.',
   shop: 'Trading Post (neutral): a hero standing next to it can buy items.',
   fountain: 'Healing Fountain (neutral): heals every unit nearby, friend or foe.',
@@ -133,7 +133,7 @@ const BUILD_TIPS: Record<BuildingType, string> = {
   circle: 'Elder Circle: raises and revives your Thornwild heroes.',
   barkweaver: 'Barkweaver: researches thorn and bark upgrades and Deep Roots; veteran Thornguards specialize here. Needed for Stag Riders, Shapeshifters and Nature Wolves.',
   moonwell: 'Moonwell (tier II): trains Menders; researches Full Bloom.',
-  rootpit: 'Root Pit (tier II): awakens Rootcrushers.',
+  rootpit: 'Root Pit (tier II): awakens Rootcrushers, and from tier III Elder Treants.',
 };
 
 const TRAIN_TIPS: Record<UnitType, string> = {
@@ -173,6 +173,8 @@ const TRAIN_TIPS: Record<UnitType, string> = {
   barksentinel: '',
   wolfkeeper: '',
   wolfrider: '',
+  paladin: `Paladin (tier III, at most ${CONFIG.capstone.limit}): a holy knight in heavy plate with a great hammer. Aura of Valor: allies within ${CONFIG.capstone.paladin.radius} tiles gain +${CONFIG.capstone.paladin.armor} armor. Archers and magic still hurt it.`,
+  eldertreant: `Elder Treant (tier III, at most ${CONFIG.capstone.limit}): an ancient walking tree that smashes buildings. Overgrowth: Thornwild allies within ${CONFIG.capstone.eldertreant.radius} tiles keep regrowing even in a fight. Slow, and pierce shreds its bark.`,
 };
 
 const ACTIONS: ActionDef[] = [

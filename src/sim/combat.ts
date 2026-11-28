@@ -357,7 +357,9 @@ export function updateCombat(game: Game, units: Unit[]): void {
       b.targetId = t ? t.id : -1;
     }
     if (!t || !targetable(t)) continue;
-    launch(game, b.id, b.owner, b.x, b.y, t, def.projectileSpeed, def.damage, def.type, 0);
+    // Towers hit soldiers less hard than workers (CONFIG.defence).
+    const damage = t.kind === 'unit' && !isWorker(t.type) ? def.damage * CONFIG.defence.vsSoldiers : def.damage;
+    launch(game, b.id, b.owner, b.x, b.y, t, def.projectileSpeed, damage, def.type, 0);
     b.cooldown = secondsToTicks(def.cooldown);
   }
 

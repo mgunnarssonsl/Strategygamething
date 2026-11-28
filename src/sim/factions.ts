@@ -20,7 +20,7 @@ export const FACTIONS: FactionId[] = ['crown', 'wild'];
  * for either faction.
  */
 export type BuildingRole = 'hq' | 'farm' | 'lumbermill' | 'barracks' | 'tower' | 'altar' | 'smithy' | 'chapel' | 'workshop';
-export type UnitRole = 'worker' | 'melee' | 'ranged' | 'scout' | 'cavalry' | 'support' | 'siege';
+export type UnitRole = 'worker' | 'melee' | 'ranged' | 'scout' | 'cavalry' | 'support' | 'siege' | 'capstone';
 
 export interface Faction {
   name: string;
@@ -44,7 +44,7 @@ export const FACTION: Record<FactionId, Faction> = {
     blurb: 'Builders raise every building by hand. Heavy, sturdy soldiers, siege that hits from afar.',
     construction: 'raise',
     buildings: { hq: 'hq', farm: 'farm', lumbermill: 'lumbermill', barracks: 'barracks', tower: 'tower', altar: 'altar', smithy: 'smithy', chapel: 'chapel', workshop: 'workshop' },
-    units: { worker: 'worker', melee: 'guard', ranged: 'archer', scout: 'outrider', cavalry: 'lancer', support: 'cleric', siege: 'mangonel' },
+    units: { worker: 'worker', melee: 'guard', ranged: 'archer', scout: 'outrider', cavalry: 'lancer', support: 'cleric', siege: 'mangonel', capstone: 'paladin' },
     heroes: ['hero', 'ranger', 'sage'],
     tiers: ['castle', 'citadel'],
     upgrades: { weapons: ['weapons1', 'weapons2', 'weapons3'], armor: ['armor1', 'armor2', 'armor3'], carryWood: 'saws', carryGold: 'carts', range: 'longbows', heal: 'healing2' },
@@ -55,7 +55,7 @@ export const FACTION: Record<FactionId, Faction> = {
     blurb: 'Tenders plant buildings that grow on their own and never fell a tree. Cheaper, lighter units that regrow damage when left alone.',
     construction: 'grow',
     buildings: { hq: 'heartwood', farm: 'grove', lumbermill: 'saplodge', barracks: 'den', tower: 'spire', altar: 'circle', smithy: 'barkweaver', chapel: 'moonwell', workshop: 'rootpit' },
-    units: { worker: 'tender', melee: 'thornguard', ranged: 'slinger', scout: 'fox', cavalry: 'stagrider', support: 'mender', siege: 'rootcrusher' },
+    units: { worker: 'tender', melee: 'thornguard', ranged: 'slinger', scout: 'fox', cavalry: 'stagrider', support: 'mender', siege: 'rootcrusher', capstone: 'eldertreant' },
     heroes: ['warden', 'huntress', 'speaker'],
     tiers: ['deepwood', 'ancient'],
     upgrades: { weapons: ['thorns1', 'thorns2', 'thorns3'], armor: ['bark1', 'bark2', 'bark3'], carryWood: 'sapflow', carryGold: null, range: 'longthorn', heal: 'bloom' },
@@ -111,8 +111,8 @@ export function buildableFor(f: FactionId): BuildingType[] {
 }
 
 /** Units and heroes that weapon and armor research improve. */
-const ARMED = new Set<UnitType>(['guard', 'archer', 'lancer', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'warden', 'huntress', 'speaker', 'rootcrusher']);
-const ARMORED = new Set<UnitType>(['guard', 'archer', 'lancer', 'cleric', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'mender', 'warden', 'huntress', 'speaker', 'rootcrusher']);
+const ARMED = new Set<UnitType>(['guard', 'archer', 'lancer', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'warden', 'huntress', 'speaker', 'rootcrusher', 'paladin', 'eldertreant']);
+const ARMORED = new Set<UnitType>(['guard', 'archer', 'lancer', 'cleric', 'hero', 'ranger', 'sage', 'thornguard', 'slinger', 'stagrider', 'mender', 'warden', 'huntress', 'speaker', 'rootcrusher', 'paladin', 'eldertreant']);
 export const upgradesWeapons = (t: UnitType) => ARMED.has(t);
 export const upgradesArmor = (t: UnitType) => ARMORED.has(t);
 

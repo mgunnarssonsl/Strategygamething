@@ -362,6 +362,47 @@ export const CONFIG = {
       bounty: 0,
       attack: { type: 'siege' as AttackType, damage: 40, range: 0.6, cooldown: 2.6, windup: 0.6, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 0 },
     },
+    // ---- Capstone units: tier III, at most CONFIG.capstone.limit each (see sim/capstone.ts) ----
+    // Crown: a holy knight in gilded plate whose presence steels the line.
+    paladin: {
+      name: 'Paladin',
+      hp: 1100,
+      speed: 2.9,
+      radius: 0.42,
+      sight: 9,
+      pop: 5,
+      cost: { gold: 300, wood: 150 },
+      trainSeconds: 50,
+      trainedAt: 'chapel',
+      requires: null,
+      tech: 'citadel' as string | null,
+      hotkey: 'E',
+      armor: 5,
+      armorType: 'heavy' as ArmorType,
+      xp: 120,
+      bounty: 0,
+      attack: { type: 'normal' as AttackType, damage: 30, range: 0.5, cooldown: 1.4, windup: 0.4, acquire: 7, projectileSpeed: 0, minRange: 0, splash: 0 },
+    },
+    // Thornwild: an ancient tree that walks, smashes walls and keeps the grove regrowing.
+    eldertreant: {
+      name: 'Elder Treant',
+      hp: 1500,
+      speed: 2.1,
+      radius: 0.48,
+      sight: 9,
+      pop: 5,
+      cost: { gold: 250, wood: 220 },
+      trainSeconds: 50,
+      trainedAt: 'rootpit',
+      requires: null,
+      tech: 'ancient' as string | null,
+      hotkey: 'W',
+      armor: 3,
+      armorType: 'heavy' as ArmorType,
+      xp: 120,
+      bounty: 0,
+      attack: { type: 'siege' as AttackType, damage: 55, range: 0.7, cooldown: 2.4, windup: 0.6, acquire: 7, projectileSpeed: 0, minRange: 0, splash: 0 },
+    },
     // ---- Elite units (see sim/elite.ts and CONFIG.veterancy / skills / mounts) ----
     // Crown signature: slow, armor-piercing flintlock shots; fires only standing still.
     musketeer: {
@@ -1852,7 +1893,7 @@ export const CONFIG = {
         assessStrength: true,
         upgrades: true,
         castleSeconds: 720 as number | null,
-        citadelSeconds: null as number | null,
+        citadelSeconds: 960 as number | null,
         creeps: true,
         builders: 1,
         maxKeeps: 2,
@@ -1896,7 +1937,7 @@ export const CONFIG = {
         assessStrength: true,
         upgrades: true,
         castleSeconds: 540 as number | null,
-        citadelSeconds: 960 as number | null,
+        citadelSeconds: 780 as number | null,
         creeps: true,
         builders: 2,
         maxKeeps: 3,
@@ -2087,6 +2128,29 @@ export const CONFIG = {
     unfinishedHp: 0.4,
     freshSeconds: 60,
     freshTaken: 1.3,
+  },
+
+  /**
+   * Static defence: towers (and any other building that shoots) deal
+   * `vsSoldiers` x damage to units other than workers, so they stop raids but
+   * no longer win a fight against a real army on their own.
+   */
+  defence: {
+    vsSoldiers: 0.85,
+  },
+
+  /**
+   * Capstone units (tier III): at most `limit` of each type per player,
+   * counting those in training.
+   * - Paladin, *Aura of Valor*: allies within `radius` gain `armor` (the
+   *   Paladin too; several Paladins do not stack).
+   * - Elder Treant, *Overgrowth*: Thornwild allies within `radius` keep
+   *   regrowing at `rate` x their normal rate even right after being hit.
+   */
+  capstone: {
+    limit: 2,
+    paladin: { radius: 6, armor: 2 },
+    eldertreant: { radius: 6, rate: 1.5 },
   },
 
   /** Raiding: these units deal `vsWorkers` x damage to workers (Laborers, Tenders). */

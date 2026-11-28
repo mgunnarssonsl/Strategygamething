@@ -142,3 +142,25 @@ describe('raiding', () => {
     expect(loss(lancer.id, 'guard')).toBe(loss(guard.id, 'guard'));
   });
 });
+
+describe('static defence', () => {
+  it('a tower hits soldiers less hard than workers', () => {
+    const g = emptyGame(48, 24);
+    g.addBuilding('tower', 0, 20, 10);
+    const guard = g.addUnit('guard', 1, 24, 11);
+    const laborer = g.addUnit('worker', 1, 17, 11);
+    // The tower picks targets by its own rules: record each shot's damage by target.
+    const fired = new Map<number, number>();
+    runUntil(
+      g,
+      () => {
+        for (const p of g.state.projectiles) if (p.owner === 0) fired.set(p.targetId, p.damage);
+        return fired.size === 2;
+      },
+      20 * 60,
+    );
+    const full = CONFIG.buildings.tower.attack!.damage;
+    expect(fired.get(laborer.id)).toBe(full);
+    expect(fired.get(guard.id)).toBeCloseTo(full * CONFIG.defence.vsSoldiers, 9);
+  });
+});

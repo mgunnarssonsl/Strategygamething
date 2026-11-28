@@ -22,6 +22,7 @@
 // It keeps a journal of its main decisions; the end screen shows it, so a
 // player can see what the computer was doing and why.
 
+import { capstoneCount } from '../sim/capstone';
 import { nextUpkeepThreshold } from '../sim/upkeep';
 import { CONFIG, isHeroType, secondsToTicks, type AbilityId, type ArmyMix, type BuildingType, type ItemId, type ResearchId, type SkillId, type UnitType } from '../sim/config';
 import { isEnemy } from '../sim/combat';
@@ -30,7 +31,7 @@ import { distToRect } from '../sim/movement';
 import { abilitiesOf, castProblem } from '../sim/hero';
 import { animalFor, isAnimal, isMounted, skillProblem, skillsOf, specializeProblem, specOptions } from '../sim/elite';
 import { buyProblem, freeSlot } from '../sim/items';
-import { hasCompleted, heroProblem, missingRequirement, trainableAt, trainCost } from '../sim/production';
+import { hasCompleted, heroProblem, missingRequirement, trainableAt, trainCost, trainProblem } from '../sim/production';
 import { researched, researchPending, researchProblem } from '../sim/tech';
 import type { Building, Entity, ResourceNode, Unit } from '../sim/types';
 import { findSite } from './placement';
@@ -549,6 +550,11 @@ export class ComputerPlayer {
       if (count('chapel') === 0 && this.profile.mix.cleric > 0) return 'chapel';
       if (count('workshop') === 0 && this.profile.mix.mangonel > 0) return 'workshop';
     }
+    // Tier III: the building that trains its capstone (Chapel or Root Pit).
+    if (researched(game, P, F.tiers[1])) {
+      const role = buildingRole(CONFIG.units[F.units.capstone].trainedAt as BuildingType);
+      if (role && count(role) === 0) return role;
+    }
     const me = game.player(P);
     if (count('barracks') < this.profile.maxBarracks && workers.length >= this.profile.extraBarracksAtWorkers && me.gold >= 300) return 'barracks';
     if (this.wantsExpansion(game, buildings) && this.expansionMine(game, buildings)) return 'hq';
@@ -735,6 +741,8 @@ export class ComputerPlayer {
       }
     }
     this.research(game, buildings, reserve);
+    // Capstones next, once tier III allows them: up to the limit, from whichever building trains them.
+    if (this.trainCapstone(game, buildings, reserve)) return;
     // Keep a scout or two out once there is a Barracks.
     const rax = buildings.find((b) => isRole(b.type, 'barracks') && b.progress >= 1 && b.queue.length < 2);
     const scouts = game.units().filter((u) => u.owner === P && isScout(u.type)).length + buildings.reduce((n, b) => n + b.queue.filter((q) => !!q.unit && isScout(q.unit)).length, 0);
@@ -787,6 +795,30 @@ export class ComputerPlayer {
     }
   }
 
+  /** Trains a capstone unit (Paladin, Elder Treant) when it can; true if it did. */
+  private trainCapstone(game: Game, buildings: Building[], reserve: { gold: number; wood: number }): boolean {
+    const P = this.player;
+    const type = this.fac(game).units.capstone;
+    const at = buildings.find((b) => b.type === CONFIG.units[type].trainedAt && b.progress >= 1 && b.queue.length < 2);
+    if (!at || missingRequirement(game, P, type) || capstoneCount(game, P, type) >= CONFIG.capstone.limit) return false;
+    const c = CONFIG.units[type].cost;
+    const me = game.player(P);
+    if (me.gold - reserve.gold < c.gold || me.wood - reserve.wood < c.wood) {
+      // Save up for the first one while safe: the rest of the army waits.
+      const saving = capstoneCount(game, P, type) === 0 && this.posture !== 'threatened' && this.threatSince < 0;
+      if (saving && !this.savingNoted) {
+        this.savingNoted = true;
+        this.note(game, `Saving up for a ${CONFIG.units[type].name}.`);
+      }
+      return saving;
+    }
+    if (trainProblem(game, P, at, type)) return false;
+    game.issue({ type: 'train', player: P, buildingId: at.id, unit: type });
+    this.note(game, `Training a ${CONFIG.units[type].name}.`);
+    return true;
+  }
+
+  private savingNoted = false;
   private upkeepNoted = -1;
 
   /**

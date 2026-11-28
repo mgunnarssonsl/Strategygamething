@@ -17,10 +17,11 @@ AMBER = '#ffb02a'
 MOSS = '#7aa83a'
 
 
-def rootcrusher():
-    F = Figure(bulk=1.9)
+def rootcrusher(bulk=1.9, bark=BARK, bark_d=BARK_D, bark_l=BARK_L, eye=AMBER, blossoms=None, antlers=False):
+    F = Figure(bulk=bulk)
     b = F.bulk
-    bark, bark_d, bark_l, moss = mat('matte', BARK), mat('matte', BARK_D), mat('matte', BARK_L), mat('matte', MOSS)
+    BARK_, BARK_D_, BARK_L_ = bark, bark_d, bark_l
+    bark, bark_d, bark_l, moss = mat('matte', BARK_), mat('matte', BARK_D_), mat('matte', BARK_L_), mat('matte', MOSS)
     hips, spine, ch, h = F['hips'], F['spine'], F['chest'], F['head']
     # Root legs, splaying into toes of root.
     for s, sx in (('R', -1), ('L', 1)):
@@ -45,7 +46,7 @@ def rootcrusher():
     fz = SHOULDER + 0.05
     for sx in (-1, 1):
         sphere(f'socket{sx}', 0.05, mat('matte', '#2a1a0e'), ch, at=(sx * 0.08, -0.235, fz), scale=(1.2, 0.5, 0.75))
-        sphere(f'eye{sx}', 0.024, mat('glow', AMBER), ch, at=(sx * 0.08, -0.255, fz), scale=(1.3, 0.6, 0.7))
+        sphere(f'eye{sx}', 0.024, mat('glow', eye), ch, at=(sx * 0.08, -0.255, fz), scale=(1.3, 0.6, 0.7))
         box(f'brow{sx}', (0.14, 0.08, 0.055), bark_l, ch, at=(sx * 0.075, -0.255, fz + 0.04), rot=(0.2, 0, -sx * 0.45), bevel=0.02, sub=1)
         curve_tube(f'cheekRidge{sx}', [(sx * 0.15, -0.21, fz + 0.02), (sx * 0.12, -0.25, fz - 0.06), (sx * 0.05, -0.26, fz - 0.12)], 0.022, bark_l, ch, taper=[0.6, 1.0, 0.6])
     lathe('nose', [(0.04, 0.0), (0.03, 0.06), (0.0, 0.12)], bark_l, ch, at=(0, -0.255, fz - 0.01), rot=(math.pi / 2 + 0.6, 0, 0), scale=(1.0, 0.7, 1.0), segs=8, sub=1)
@@ -112,5 +113,24 @@ def rootcrusher():
     # Team: a woven band of vines around the waist with a team sash knot.
     torus('band', 0.21 * 1.1, 0.025, mat('team'), spine, at=(0, 0, 0.5), scale=(1.1, 0.9, 1), segs=20, rsegs=5)
     leaf_ring('bandLeaves', spine, (0, 0, 0.5), 0.24, 8, 0.06, 0.12, WD.LEAVES, tilt=2.4)
+    if blossoms:
+        # Blossoms scattered over the canopy.
+        for i in range(34):
+            a = 2 * math.pi * i / 34 * 3.0
+            r = 0.12 + 0.42 * ((i * 7) % 11) / 11
+            sphere(f'blossom{i}', 0.055, mat('matte', blossoms[i % len(blossoms)]), ch, at=(math.cos(a) * r * 1.2, math.sin(a) * r * 0.9 + 0.04, cz + 0.12 + 0.08 * ((i * 3) % 5) / 5), scale=(1, 1, 0.6))
+    if antlers:
+        # Great antler-branches rising from the crown of the canopy.
+        for sx in (-1, 1):
+            curve_tube(f'antler{sx}', [(sx * 0.1, 0.02, cz + 0.15), (sx * 0.22, 0.0, cz + 0.38), (sx * 0.34, -0.02, cz + 0.55)], 0.03, bark_l, ch, taper=[1.0, 0.7, 0.3])
+            for k, (t0, ln) in enumerate(((0.45, 0.16), (0.75, 0.12))):
+                bx, bz = sx * (0.1 + 0.24 * t0), cz + 0.15 + 0.4 * t0
+                curve_tube(f'antlerTine{sx}{k}', [(bx, 0.0, bz), (bx + sx * 0.04, -0.02, bz + ln * 0.6), (bx + sx * 0.02, -0.03, bz + ln)], 0.018, bark_l, ch, taper=[1.0, 0.6, 0.3])
     F.animate(attack='smash', style='heavy')
     return F
+
+
+def eldertreant():
+    """The Elder Treant (Thornwild capstone): a taller, older Rootcrusher in pale silver bark,
+    with green spirit eyes, a canopy in blossom and antler-branches rising from its crown."""
+    return rootcrusher(bulk=2.25, bark='#a89a82', bark_d='#6f6452', bark_l='#d6ccb6', eye='#7dff9a', blossoms=['#f6b8d0', '#fff0f6', '#f9d36b'], antlers=True)

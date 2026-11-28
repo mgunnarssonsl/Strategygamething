@@ -92,6 +92,8 @@ const UNIT_BUILDERS: Record<UnitType, (team: string) => THREE.Group> = {
   huntress: WU.huntress,
   speaker: WU.groveSpeaker,
   // Stand-ins while the Blender models load.
+  paladin: CU.guard,
+  eldertreant: WU.rootcrusher,
   musketeer: CU.archer,
   warbear: () => CU.brute(),
   sentinel: CU.guard,

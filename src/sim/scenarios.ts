@@ -148,7 +148,8 @@ function roomAround(game: Game, tx: number, ty: number, size: number): boolean {
 /** One wave of brigands: bigger each time, with tougher guards from the middle waves on. */
 export function waveUnits(n: number): UnitType[] {
   const out: UnitType[] = [];
-  const count = 4 + 2 * n;
+  // Gentler since towers hit soldiers less hard (CONFIG.defence).
+  const count = 3 + Math.floor(1.75 * n);
   for (let i = 0; i < count; i++) out.push(i % 3 === 2 ? 'poacher' : i % 4 === 3 ? 'wolf' : 'brigand');
   if (n >= 2) out.push('chief');
   if (n >= 4) out.push('brute');

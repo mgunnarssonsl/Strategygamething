@@ -219,6 +219,30 @@ def build(kind='guard', F=None, animate=True):
     return F
 
 
+def paladin():
+    """The Paladin (Crown capstone): the Guard's plate on a bigger frame, a crowned great
+    helm with its plume, a long cape, a laurelled kite shield, a gold warhammer, and a
+    glowing gold halo behind the head for its Aura of Valor."""
+    F = Figure(bulk=1.32)
+    legs(F)
+    torso(F)
+    arms(F)
+    great_helm(F, crest=True)
+    CR_cape(F, w=0.4, h=0.7)
+    kite_shield(F, laurels=True)
+    warhammer(F)
+    h, glow, trim = F['head'], mat('glow', '#ffd860'), mat('gold', TRIM)
+    torus('halo', 0.2, 0.014, glow, h, at=(0, 0.16, HEAD + 0.06), rot=(math.pi / 2, 0, 0), segs=28, rsegs=5)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        box(f'haloRay{i}', (0.018, 0.01, 0.07), glow, h, at=(math.cos(a) * 0.25, 0.165, HEAD + 0.06 + math.sin(a) * 0.25), rot=(0, -a + math.pi / 2, 0), bevel=0.003)
+    # Gold pauldron crowns and a gilded belt plate set it apart from a Guard.
+    for sx in (-1, 1):
+        extrude(f'pauldronCrown{sx}', CR.crown_outline(0.07, 0.05), 0.01, trim, F[f'upperarm.{"L" if sx > 0 else "R"}'], at=(sx * (SH_X * F.bulk + 0.06), -0.05, SHOULDER + 0.06), rot=(0, 0, sx * 0.3), bevel=0.002)
+    F.animate(attack='smash', style='heavy')
+    return F
+
+
 def CR_cape(F, w, h):
     """A long team cape from the shoulders, gold clasps."""
     sheet('cape', w * F.bulk, h, mat('team'), F['chest'], at=(0, 0.11 * F.bulk, NECK - 0.01), bend=0.06, flare=0.4, cols=8, rows=10, thick=0.012)

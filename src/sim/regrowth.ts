@@ -6,6 +6,7 @@ import { CONFIG, TICK_RATE } from './config';
 import { regenRate } from './factions';
 import type { Game } from './game';
 import { researched } from './tech';
+import { overgrown } from './capstone';
 
 export function updateRegrowth(game: Game): void {
   const tick = game.state.tick;
@@ -16,9 +17,15 @@ export function updateRegrowth(game: Game): void {
     return p && p.faction === 'wild' && researched(game, owner, 'deeproots') ? CONFIG.wild.deepRootsFactor : 1;
   };
   for (const u of game.units()) {
-    if (u.hp >= u.maxHp || u.hurt > quiet || u.hidden) continue;
+    if (u.hp >= u.maxHp || u.hidden) continue;
     const r = regenRate('unit', u.type);
-    if (r > 0) u.hp = Math.min(u.maxHp, u.hp + r * boost(u.owner));
+    if (r <= 0) continue;
+    // Overgrowth: beside an Elder Treant, regrowth goes on through the fight.
+    if (u.hurt > quiet) {
+      if (overgrown(game, u)) u.hp = Math.min(u.maxHp, u.hp + r * boost(u.owner) * CONFIG.capstone.eldertreant.rate);
+      continue;
+    }
+    u.hp = Math.min(u.maxHp, u.hp + r * boost(u.owner));
   }
   for (const b of game.buildings()) {
     if (b.hp >= b.maxHp || b.hurt > quiet) continue;
