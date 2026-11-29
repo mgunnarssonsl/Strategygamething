@@ -53,6 +53,11 @@ export const GLTF_UNITS: Partial<Record<UnitType, number>> = {
   wolfrider: 1.62,
   shifter: 1.78,
   panther: 1.85,
+  boarguard: 1.85,
+  lizardkeeper: 1.85,
+  tusksentinel: 1.85,
+  armoredlizard: 1.75,
+  lizardrider: 1.75,
 };
 
 interface Loaded {
@@ -103,6 +108,11 @@ function finishOf(name: string, team: THREE.Color, teamDark: THREE.Color): { fin
  * a few draw calls.
  */
 function convert(src: THREE.Group, teamHex: string): THREE.Group {
+  let skinned = false;
+  src.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
+  });
+  if (skinned) return convertSkinned(src, teamHex);
   const root = src.clone(true);
   const team = new THREE.Color(teamHex);
   const teamDark = team.clone().multiplyScalar(0.62);
@@ -179,6 +189,78 @@ function convert(src: THREE.Group, teamHex: string): THREE.Group {
   return root;
 }
 
+/**
+ * Models exported with an armature and smooth weights (continuous bodies that
+ * bend at hips, shoulders and necks; scripts/models/blib.py `skinned()`): the
+ * same one-mesh-per-finish result, but each vertex keeps its own weights.
+ */
+function convertSkinned(src: THREE.Group, teamHex: string): THREE.Group {
+  const root = cloneSkinned(src) as THREE.Group;
+  const team = new THREE.Color(teamHex);
+  const teamDark = team.clone().multiplyScalar(0.62);
+  root.updateMatrixWorld(true);
+  const meshes: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
+  });
+  const bones: THREE.Bone[] = [];
+  const boneIndex = new Map<THREE.Object3D, number>();
+  const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const byFinish = new Map<Finish, THREE.BufferGeometry[]>();
+  for (const m of meshes) {
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const { finish, color } = finishOf(mats[0].name, team, teamDark);
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, m.matrixWorld));
+    const n = g.getAttribute('position').count;
+    const c = new Float32Array(n * 3);
+    const si = g.getAttribute('skinIndex');
+    const sw = g.getAttribute('skinWeight');
+    const idx = new Uint16Array(n * 4);
+    const wts = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      c[i * 3] = color.r;
+      c[i * 3 + 1] = color.g;
+      c[i * 3 + 2] = color.b;
+      for (let k = 0; k < 4; k++) {
+        const bone = m.skeleton.bones[si.getComponent(i, k)];
+        let b = boneIndex.get(bone);
+        if (b === undefined) {
+          b = bones.length;
+          boneIndex.set(bone, b);
+          bones.push(bone);
+        }
+        idx[i * 4 + k] = b;
+        wts[i * 4 + k] = sw.getComponent(i, k);
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(wts, 4));
+    const list = byFinish.get(finish) ?? [];
+    list.push(g);
+    byFinish.set(finish, list);
+  }
+  for (const m of meshes) m.removeFromParent();
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+  for (const [finish, list] of byFinish) {
+    const geo = mergeGeometries(list)!;
+    for (const g of list) g.dispose();
+    geo.computeBoundingSphere();
+    geo.boundingSphere!.radius *= 1.6;
+    geo.userData.shared = true;
+    const mesh = new THREE.SkinnedMesh(geo, skinnedMaterial(finish));
+    mesh.castShadow = finish !== 'glow';
+    mesh.receiveShadow = true;
+    mesh.userData.part = true;
+    root.add(mesh);
+    mesh.bind(skeleton, new THREE.Matrix4());
+  }
+  return root;
+}
+
 /** The kit materials, as used by skinned meshes (same look; cached per finish). */
 const skinnedMats = new Map<Finish, THREE.Material>();
 function skinnedMaterial(f: Finish): THREE.Material {
@@ -198,7 +280,7 @@ function isPartGroup(o: THREE.Object3D): boolean {
 
 export interface GltfUnitParts extends UnitParts {
   mixer: THREE.AnimationMixer;
-  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload', THREE.AnimationAction>>;
+  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace', THREE.AnimationAction>>;
   current?: THREE.AnimationAction;
   /** When the last blow landed (seconds), to play the follow-through. */
   struckAt: number;
@@ -260,7 +342,16 @@ export function makeGltfUnit(type: UnitType, team: string): GltfUnitParts {
 /** How long one animation blends into the next (seconds). */
 const BLEND = 0.14;
 
-export function poseGltfUnit(v: GltfUnitParts, state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload', now: number, swing: number | null, walkRate: number, id = 0): void {
+export function poseGltfUnit(
+  v: GltfUnitParts,
+  state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace',
+  now: number,
+  swing: number | null,
+  walkRate: number,
+  id = 0,
+  /** For a clip played in time with something in the simulation (mounting): 0..1 through it. */
+  progress: number | null = null,
+): void {
   const a = v.actions[state] ?? v.actions.idle;
   if (!a) return;
   if (v.current !== a) {
@@ -284,7 +375,8 @@ export function poseGltfUnit(v: GltfUnitParts, state: 'idle' | 'walk' | 'attack'
     // Walking: advance by the distance covered, so the feet keep pace with the ground.
     v.walkT = ((v.walkT ?? offset) + Math.max(0, now - (v.walkAt ?? now)) * walkRate) % dur;
     t = v.walkT;
-  } else t = (now + offset) % dur;
+  } else if (progress !== null) t = Math.max(0, Math.min(1, progress)) * dur * 0.999;
+  else t = (now + offset) % dur;
   v.walkAt = now;
   a.time = t;
   const k = v.fading ? Math.min(1, (now - (v.fadeAt ?? now)) / BLEND) : 1;
@@ -384,6 +476,7 @@ export function measureStride(type: string, v: GltfUnitParts): void {
   let n = 0;
   for (const tr of track) {
     const ymin = Math.min(...tr.map((q) => q[0]));
+    if (ymin > 0.08) continue; // never touches the ground (a rider's feet in the stirrups)
     for (let s = 1; s < tr.length; s++)
       if (tr[s][0] < ymin + 0.03 && tr[s - 1][0] < ymin + 0.03) {
         sum += Math.abs(tr[s][1] - tr[s - 1][1]);

@@ -372,11 +372,14 @@ export function dismount(game: Game, u: Unit): Unit | null {
   const spot = game.freeTilesAround({ tx: Math.floor(u.x), ty: Math.floor(u.y), w: 1, h: 1 }, 1)[0];
   const ax = spot ? spot.x + 0.5 : u.x;
   const ay = spot ? spot.y + 0.5 : u.y;
-  const animal = game.addUnit(pair.animal as UnitType, u.owner, ax, ay);
+  // The animal stays where the pair stood; the rider climbs down beside it.
+  const animal = game.addUnit(pair.animal as UnitType, u.owner, u.x, u.y);
   animal.hp = animalHp;
   animal.facing = u.facing;
   animal.hurt = u.hurt;
   becomeType(u, pair.rider as UnitType, riderHp, riderMax);
+  u.x = u.px = ax;
+  u.y = u.py = ay;
   u.order = null;
   u.orderQueue = [];
   game.emit({ type: 'dismounted', player: u.owner, id: u.id, animalId: animal.id, x: u.x, y: u.y });

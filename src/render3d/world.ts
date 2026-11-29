@@ -2,11 +2,13 @@
 // it), keeps one view object per entity, animates units from their orders,
 // and answers picking queries for the input layer.
 
+import { mountFor } from '../sim/elite';
+import { UNIT_SIZE } from './rig';
 import { woodCarry } from '../sim/tech';
 import { teamColor } from '../ui/view';
 import * as THREE from 'three';
 import type { ClientState } from '../input/client';
-import { CONFIG, isHeroType, secondsToTicks, type BuildingType } from '../sim/config';
+import { CONFIG, isHeroType, secondsToTicks, type BuildingType, type MountedType } from '../sim/config';
 import { buildingFaction, unitRole } from '../sim/factions';
 import type { PlacementCheck } from '../sim/construction';
 import type { Game } from '../sim/game';
@@ -16,7 +18,7 @@ import { TERRAIN } from '../sim/types';
 import { CameraRig } from './cameraRig';
 import { FogTexture, withFog } from './fog';
 import { isKitMaterial, kitMaterial } from './kit';
-import { loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop, measureStride, UNIT_STRIDE, MAX_CYCLES } from './gltfUnits';
+import { GLTF_UNITS, loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop, measureStride, UNIT_STRIDE, MAX_CYCLES } from './gltfUnits';
 import { STATIC_MODELS, hasStatic, loadStaticModels, makeMineStatic } from './gltfStatic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { beamTexture, crossTexture, moveArrowGeometry, ringTexture } from './fx';
@@ -812,6 +814,7 @@ export class World3D {
       } else if (e.type === 'rankUp') {
         this.burst(e.x, 1.1, e.y, 16, '#f0d27a', 1.8, now);
       } else if (e.type === 'specialized' || e.type === 'mounted' || e.type === 'dismounted') {
+        if (e.type === 'dismounted') this.dismounts.set(e.id, { t0: now, animalId: e.animalId });
         this.burst(e.x, 0.9, e.y, 26, '#f0d27a', 2.0, now);
         this.addColumn(e.x, e.y, now, '#f0d27a', 0.7);
       } else if (e.type === 'flare') {
@@ -1263,6 +1266,57 @@ export class World3D {
     return best;
   }
 
+  /** Riders just dismounted: when, and from which animal (for the climb down). */
+  private dismounts = new Map<number, { t0: number; animalId: number }>();
+
+  /**
+   * Mounting and dismounting, shown on the beast itself. While a rider mounts (2 s in the
+   * simulation, both holding still) its model moves from where it stands up onto the animal's
+   * saddle and plays its climb in time; just after dismounting it plays the climb backwards from
+   * the saddle down to where it now stands. Only for riders with a climb clip and a known seat.
+   */
+  private climb(u: Unit, g: GltfUnitParts, alpha: number, now: number): { k: number } | null {
+    if (!g.actions.cast) return null;
+    let k = -1;
+    let animal: Unit | undefined;
+    const o = u.order;
+    if (o?.type === 'mount' && o.phase === 'mounting') {
+      animal = this.game.unit(o.targetId);
+      k = (this.game.state.tick + alpha - o.start) / Math.max(1, o.until - o.start);
+    } else {
+      const d = this.dismounts.get(u.id);
+      if (d) {
+        const t = (now - d.t0) / CLIMB_DOWN_SECONDS;
+        if (t >= 1) this.dismounts.delete(u.id);
+        else {
+          animal = this.game.unit(d.animalId);
+          k = 1 - t;
+        }
+      }
+    }
+    if (!animal || k < 0) return null;
+    const mounted = mountFor(u.type, animal.type);
+    const seat = mounted ? SEAT_HEIGHT[mounted] : undefined;
+    if (!mounted || seat === undefined) return null;
+    k = Math.max(0, Math.min(1, k));
+    // Up the flank first, then across onto the saddle.
+    const across = k * k * (3 - 2 * k);
+    const up = Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.5);
+    const ax = animal.px + (animal.x - animal.px) * alpha;
+    const ay = animal.py + (animal.y - animal.py) * alpha;
+    const rx = u.px + (u.x - u.px) * alpha;
+    const ry = u.py + (u.y - u.py) * alpha;
+    const v = this.units.get(u.id)!;
+    v.root.position.set(rx + (ax - rx) * across, seat * (GLTF_UNITS[mounted] ?? 1.5) * UNIT_SIZE * up, ry + (ay - ry) * across);
+    // Turn to face the way the animal faces as the leg swings over.
+    const want = Math.atan2(Math.cos(animal.facing), Math.sin(animal.facing));
+    const toward = Math.atan2(ax - rx, ay - ry);
+    let d = (k < 0.5 ? toward : want) - v.root.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    v.root.rotation.y += d * 0.3;
+    return { k };
+  }
+
   private syncUnit(u: Unit, alpha: number, now: number): void {
     if (!this.unitModelsReady) return;
     let v = this.units.get(u.id);
@@ -1327,12 +1381,16 @@ export class World3D {
       // Musketeers reload after the shot's recoil has played.
       const reloadTicks = secondsToTicks(CONFIG.units[u.type].attack.cooldown) - windup;
       const reloading = !!g.actions.reload && swing === null && u.cooldown > 0 && u.cooldown < reloadTicks - 10 && !moving;
-      const state = preparing && g.actions.cast ? 'cast' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (g.actions.work ? 'work' : 'attack') : 'idle';
+      // Climbing onto (or down from) a beast: the rider's model moves onto the animal's saddle in
+      // time with the mounting in the simulation, playing its climb (backwards to get down).
+      const climb = this.climb(u, g, alpha, now);
+      const braced = u.stance && !!g.actions.brace && !moving && !fighting;
+      const state = climb ? 'cast' : preparing && g.actions.cast ? 'cast' : braced ? 'brace' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (g.actions.work ? 'work' : 'attack') : 'idle';
       // Feet stay planted: the walk plays as fast as the ground goes by under the model's stride.
       const stride = UNIT_STRIDE.get(u.type) || 3;
       const walkDur = g.actions.walk?.getClip().duration ?? 1;
       const rate = Math.min((u.dash ? u.dash.speed : Math.min(step, pace * 1.6)) / stride, MAX_CYCLES * walkDur);
-      poseGltfUnit(g, state, now, swing, rate, u.id);
+      poseGltfUnit(g, state, now, swing, rate, u.id, climb ? climb.k : null);
       const hitAt = this.flinches.get(u.id);
       if (hitAt !== undefined && now - hitAt < 0.18) g.body.rotation.x = -0.18 * (1 - (now - hitAt) / 0.18);
       else {
@@ -1798,3 +1856,8 @@ function discTexture(): THREE.Texture {
   discTex.colorSpace = THREE.SRGBColorSpace;
   return discTex;
 }
+
+/** How long the climb down from a beast takes on screen (the simulation splits them at once). */
+const CLIMB_DOWN_SECONDS = 0.9;
+/** Where the rider's feet sit on each mount, in the mounted model's units (scripts/models/myr.py). */
+const SEAT_HEIGHT: Partial<Record<MountedType, number>> = { lizardrider: 0.44 };

@@ -307,6 +307,183 @@ def consolidate():
         o.parent = parent
 
 
+# ---- skinned export (smooth anatomy) --------------------------------------------
+#
+# Models flagged with `skinned()` keep the pivot rig while they are built and
+# animated, then at export the pivots become an armature: one bone per pivot,
+# pointing along +Y with no roll, so a pose bone's local axes match the
+# pivot's and every key copies straight over. Meshes marked with `flesh()`
+# (the continuous bodies) are weighted smoothly across the bones near them;
+# every other part is bound fully to the pivot it hangs from. The game keeps
+# those weights (render3d/gltfUnits.ts), so hips, shoulders and necks bend
+# without seams.
+
+_SKINNED = {'on': False}
+
+
+def skinned():
+    """Export this model with an armature and smooth weights (see above)."""
+    _SKINNED['on'] = True
+
+
+def flesh(o, bones=None, reach=1.0):
+    """Mark a continuous body mesh for smooth weights, over `bones` (pivot names; default all)."""
+    o['flesh'] = True
+    if bones:
+        o['bones'] = ','.join(bones)
+    o['reach'] = reach
+    return o
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = 0.0 if ab.length_squared < 1e-12 else max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+    return (a + ab * t - p).length
+
+
+def _to_armature():
+    pivots = [o for o in bpy.data.objects if o.type == 'EMPTY']
+    if not pivots:
+        return
+    # The clips, then a clean rest pose: no clip playing, every pivot unrotated (parts were
+    # modelled in that frame; a pivot's resting angle becomes a constant key instead).
+    clips = {}
+    for p in pivots:
+        ad = p.animation_data
+        if not ad:
+            continue
+        for tr in ad.nla_tracks:
+            for st in tr.strips:
+                clips.setdefault(tr.name, []).append((p, st.action, st.action_frame_end))
+    rest_rot = {p.name: p.rotation_euler.copy() for p in pivots}
+    rest_scale = {p.name: p.scale.copy() for p in pivots}
+    for p in pivots:
+        if p.animation_data:
+            for tr in p.animation_data.nla_tracks:
+                tr.mute = True
+            p.animation_data.action = None
+        p.rotation_euler = (0, 0, 0)
+        p.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+    arm_data = bpy.data.armatures.new('rig')
+    arm = bpy.data.objects.new('rig', arm_data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    rest = {p.name: p.matrix_world.translation.copy() for p in pivots}
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = {}
+    for p in pivots:
+        b = arm_data.edit_bones.new(p.name)
+        b.head = rest[p.name]
+        b.tail = rest[p.name] + Vector((0, 0.04, 0))
+        b.roll = 0
+        eb[p.name] = b
+    for p in pivots:
+        if p.parent is not None and p.parent.name in eb:
+            eb[p.name].parent = eb[p.parent.name]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for pb in arm.pose.bones:
+        pb.rotation_mode = 'XYZ'
+    # Bone segments for the weights: from the pivot toward its children.
+    kids = {p.name: [c for c in pivots if c.parent is p] for p in pivots}
+    seg = {}
+    for p in pivots:
+        a = rest[p.name]
+        cs = kids[p.name]
+        b = sum((rest[c.name] for c in cs), Vector()) / len(cs) if cs else a
+        seg[p.name] = (a, b)
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and not o.get('cutter')]:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        me.transform(o.matrix_world)
+        owner = o.parent.name if o.parent is not None and o.parent.type == 'EMPTY' else pivots[0].name
+        allowed = o['bones'].split(',') if o.get('bones') else [p.name for p in pivots]
+        reach = o.get('reach', 1.0)
+        no = bpy.data.objects.new(o.name, me)
+        bpy.context.scene.collection.objects.link(no)
+        no.parent = arm
+        for k in ('flesh',):
+            if o.get(k):
+                no[k] = o[k]
+        groups = {n: no.vertex_groups.new(name=n) for n in (allowed if o.get('flesh') else [owner])}
+        if o.get('flesh'):
+            for v in me.vertices:
+                d = sorted(((_seg_dist(v.co, *seg[n]), n) for n in allowed), key=lambda x: x[0])[:3]
+                near = d[0][0]
+                ws = [(n, 1.0 / (1e-4 + (dist - near) / max(0.02, 0.12 * reach) + 1.0) ** 6) for dist, n in d]
+                tot = sum(w for _, w in ws)
+                for n, w in ws:
+                    if w / tot > 0.02:
+                        groups[n].add([v.index], w / tot, 'REPLACE')
+        else:
+            groups[owner].add([v.index for v in me.vertices], 1.0, 'REPLACE')
+        mod = no.modifiers.new('rig', 'ARMATURE')
+        mod.object = arm
+        bpy.data.objects.remove(o)
+    # Animation: each pivot's NLA tracks become one armature track per clip.
+    arm.animation_data_create()
+    for name, parts in clips.items():
+        act = bpy.data.actions.new(f'{name}')
+        arm.animation_data.action = act  # new curves need the action on the rig
+        end = 1
+        keyed = {}
+        for p, a, fe in parts:
+            end = max(end, fe)
+            for fc in _fcurves(a):
+                keyed.setdefault(p.name, set()).add((fc.data_path, fc.array_index))
+        # Pivots this clip leaves alone keep their resting angle and scale.
+        for p in pivots:
+            for path, vals, neutral in (('rotation_euler', rest_rot[p.name], 0.0), ('scale', rest_scale[p.name], 1.0)):
+                for i in range(3):
+                    if (path, i) in keyed.get(p.name, ()) or abs(vals[i] - neutral) < 1e-6:
+                        continue
+                    nf = _new_fcurve(act, f'pose.bones["{p.name}"].{path}', i, p.name)
+                    nf.keyframe_points.insert(1, vals[i], options={'FAST'})
+        for p, a, fe in parts:
+            for fc in _fcurves(a):
+                if fc.data_path not in ('rotation_euler', 'location', 'scale'):
+                    continue
+                path = f'pose.bones["{p.name}"].{fc.data_path}'
+                nf = _new_fcurve(act, path, fc.array_index, p.name)
+                base = p.location[fc.array_index] if fc.data_path == 'location' else 0.0
+                for kp in fc.keyframe_points:
+                    v = kp.co[1] - base
+                    nf.keyframe_points.insert(kp.co[0], v, options={'FAST'})
+                for kp in nf.keyframe_points:
+                    kp.interpolation = 'BEZIER'
+        slot = getattr(arm.animation_data, 'action_slot', None)
+        arm.animation_data.action = None
+        tr = arm.animation_data.nla_tracks.new()
+        tr.name = name
+        st = tr.strips.new(name, 1, act)
+        if slot is not None and hasattr(st, 'action_slot'):
+            st.action_slot = slot
+        st.action_frame_start = 1
+        st.action_frame_end = end
+    arm.animation_data.action = None
+    for p in pivots:
+        bpy.data.objects.remove(p)
+
+
+def _fcurves(action):
+    """F-curves of an action (Blender 4.4+ keeps them in layered channelbags)."""
+    if hasattr(action, 'fcurves') and len(action.fcurves):
+        return list(action.fcurves)
+    out = []
+    for layer in getattr(action, 'layers', []):
+        for strip in layer.strips:
+            for bag in getattr(strip, 'channelbags', []):
+                out.extend(bag.fcurves)
+    return out
+
+
+def _new_fcurve(action, path, index, group):
+    try:
+        return action.fcurves.new(path, index=index, action_group=group)
+    except (AttributeError, TypeError, RuntimeError):
+        return action.fcurve_ensure_for_datablock(bpy.data.objects['rig'], path, index=index, group_name=group)
+
+
 def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
@@ -334,8 +511,13 @@ def thin(budget):
 
 def export(path, budget=0):
     # Cutters and helper objects stay out of the file.
-    consolidate()
-    thinned = thin(budget)
+    if _SKINNED['on']:
+        thinned = thin(budget)
+        _to_armature()
+        _SKINNED['on'] = False
+    else:
+        consolidate()
+        thinned = thin(budget)
     for o in list(bpy.data.objects):
         if o.get('cutter'):
             o.hide_viewport = True
