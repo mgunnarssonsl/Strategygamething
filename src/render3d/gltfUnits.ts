@@ -58,6 +58,16 @@ export const GLTF_UNITS: Partial<Record<UnitType, number>> = {
   tusksentinel: 1.85,
   armoredlizard: 1.75,
   lizardrider: 1.75,
+  scavenger: 1.3,
+  gnoll: 1.8,
+  marshscout: 1.6,
+  boarrider: 1.75,
+  toadshaman: 1.45,
+  ogre: 2.3,
+  minotaur: 2.35,
+  chieftain: 2.15,
+  huntmaster: 1.95,
+  oracle: 1.7,
 };
 
 interface Loaded {

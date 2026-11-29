@@ -166,7 +166,7 @@ def boar_folk(kind='guard'):
     sheet('rearFlap', 0.2, 0.2, mat('matte', LEATHER), R['hips'], at=(0, 0.17, 0.46), rot=(0, 0, math.pi), bend=0.03, flare=0.2, cols=4, rows=4, thick=0.008, ragged=0.1, seed=10)
     # Shoulder armour: a bronze pauldron on the shield side (both for the Keeper).
     for s, sx in (('L', 1), ('R', -1)):
-        if s == 'R' and kind == 'guard':
+        if (s == 'R' and kind in ('guard', 'rider')) or kind == 'chief':
             continue
         ua = R[f'upperarm.{s}']
         lathe(f'pauldron.{s}', [(0.0, 0.06), (0.06, 0.055), (0.1, 0.02), (0.11, -0.02), (0.1, -0.03)], mat('gold', BRONZE), ua, at=(sx * 0.22, 0.0, 0.73), rot=(0, sx * 0.5, 0), segs=14, sub=1)
@@ -178,9 +178,48 @@ def boar_folk(kind='guard'):
             for k in range(3):
                 box(f'armPlate.{s}{k}', (0.06, 0.03, 0.035), mat('matte', BONE), R[f'forearm.{s}'], at=(sx * 0.27, -0.06, 0.53 - k * 0.04), rot=(0.2, 0, 0), bevel=0.01)
         torus('helmBand', 0.12, 0.016, mat('metal', IRON), h, at=(0, -0.05, 0.88), scale=(1.05, 1.1, 1), rot=(0.2, 0, 0), segs=18, rsegs=4)
-    _weapon(R, kind)
-    _shield(R, kind)
+    if kind == 'chief':
+        _chief_gear(R)
+        return R
+    _weapon(R, 'keeper' if kind == 'rider' else kind)
+    if kind != 'rider':
+        _shield(R, kind)
     return R
+
+
+def _chief_gear(R):
+    """Boar Chieftain: a huge chipped cleaver, a war horn at the hip, a ragged trophy mantle,
+    a broken tusk, scars, iron-spiked pauldrons."""
+    hx, hy, hz = -0.275, -0.07, 0.4
+    w = R.add('weapon', 'hand.R', (hx, hy, hz))
+    w.rotation_euler = (math.pi - 0.5, 0, 0)  # the blade hangs forward of the knee
+    tube('haft', 0.02, 0.022, 0.42, mat('matte', LEATHER_D), w, at=(hx, hy, hz - 0.1), segs=8)
+    for i, z in enumerate((-0.06, 0.08, 0.2)):
+        torus(f'grip{i}', 0.025, 0.007, mat('matte', '#b08a52'), w, at=(hx, hy, hz + z), segs=8, rsegs=3)
+    top = hz + 0.32
+    blade = [(-0.02, 0.0), (0.2, -0.04), (0.24, 0.12), (0.22, 0.3), (0.12, 0.34), (0.08, 0.28), (0.02, 0.3), (-0.03, 0.22)]
+    extrude('cleaver', blade, 0.024, mat('metal', '#9da3aa'), w, at=(hx, hy, top), rot=(0, 0, -math.pi / 2), bevel=0.005)
+    for i in range(3):
+        sphere(f'cleaverRivet{i}', 0.012, mat('metal', IRON), w, at=(hx - 0.014, hy + 0.04 + i * 0.05, top + 0.05), segs=6, rings=4)
+    ch, sp = R['chest'], R['spine']
+    # War horn on a strap at the left hip.
+    curve_tube('horn', [(0.17, -0.16, 0.5), (0.24, -0.13, 0.46), (0.27, -0.04, 0.5), (0.25, 0.02, 0.58)], 0.04, mat('matte', TUSK), sp, taper=[0.5, 0.8, 1.1, 1.5])
+    torus('hornMouth', 0.05, 0.008, mat('gold', BRONZE), sp, at=(0.25, 0.02, 0.58), rot=(0.5, 0.4, 0), segs=12, rsegs=3)
+    box('baldric', (0.03, 0.012, 0.5), mat('matte', LEATHER_D), ch, at=(0, -0.19, 0.62), rot=(0, 0.6, 0), bevel=0.004)
+    # Trophy mantle: ragged team cloth over the shoulders and down the back, skulls on it.
+    sheet('mantle', 0.46, 0.5, mat('team'), ch, at=(0, 0.15, 0.82), bend=0.08, flare=0.4, cols=8, rows=8, thick=0.012, ragged=0.15, seed=31)
+    for sx in (-1, 1):
+        lump(f'shoulderFur{sx}', 0.1, mat('matte', FUR_D), R[f'upperarm.{"L" if sx > 0 else "R"}'], at=(sx * 0.21, 0.02, 0.78), scale=(1.2, 1.1, 0.6), seed=33 + (sx > 0), rough=0.3)
+        lathe(f'pauldron{sx}', [(0.0, 0.07), (0.07, 0.06), (0.11, 0.02), (0.12, -0.03)], mat('metal', IRON), R[f'upperarm.{"L" if sx > 0 else "R"}'], at=(sx * 0.22, 0.0, 0.74), rot=(0, sx * 0.5, 0), segs=14, sub=1)
+        for k in range(3):
+            lathe(f'pauldronSpike{sx}{k}', [(0.016, 0.0), (0.0, 0.07)], mat('matte', TUSK), R[f'upperarm.{"L" if sx > 0 else "R"}'], at=(sx * (0.24 + k * 0.02), -0.05 + k * 0.05, 0.8), rot=(0, sx * 0.6, 0), segs=5)
+    lathe('skull', [(0.0, 0.0), (0.04, 0.01), (0.045, 0.04), (0.03, 0.07), (0.0, 0.075)], mat('matte', BONE), R['spine'], at=(0.0, -0.215, 0.45), scale=(1, 0.8, 1), segs=10, sub=1)
+    for sx in (-1, 1):
+        sphere(f'socket{sx}', 0.012, mat('matte', '#2a1e14'), R['spine'], at=(sx * 0.017, -0.245, 0.49), segs=6, rings=4)
+    # Scars across the chest.
+    for i in range(3):
+        box(f'scar{i}', (0.13, 0.008, 0.008), mat('matte', '#c87a6a'), ch, at=(-0.03 + i * 0.02, -0.2, 0.64 + i * 0.03), rot=(0, 0.6, 0))
+
 
 
 def _weapon(R, kind):
@@ -241,15 +280,19 @@ def _rest(R):
     return {n: (tuple(o.rotation_euler), tuple(o.location)) for n, o in R.items()}
 
 
-def animate_boar(R, attack='thrust', mount=False, brace=False, seated=False, walk_frames=25, idle_frames=121):
+def animate_boar(R, attack='thrust', mount=False, brace=False, seated=False, walk_frames=25, idle_frames=121, cast=False, work=False, gait=1.0):
     P = list(R.values())
     rest = _rest(R)
 
     def r(n, f, dx=0.0, dy=0.0, dz=0.0):
+        if n not in R:
+            return
         x, y, z = rest[n][0]
         key(R[n], f, rot=(x + dx, y + dy, z + dz))
 
     def at(n, f, dx=0.0, dy=0.0, dz=0.0):
+        if n not in R:
+            return
         x, y, z = rest[n][1]
         key(R[n], f, loc=(x + dx, y + dy, z + dz))
 
@@ -305,8 +348,8 @@ def animate_boar(R, attack='thrust', mount=False, brace=False, seated=False, wal
             ph = 2 * math.pi * i / 24
             s = math.sin(ph)
             c = math.cos(ph)
-            r('thigh.L', f, dx=-0.5 * s)
-            r('thigh.R', f, dx=0.5 * s)
+            r('thigh.L', f, dx=-0.5 * gait * s)
+            r('thigh.R', f, dx=0.5 * gait * s)
             r('shin.L', f, dx=0.75 * max(0.0, c) ** 1.6 + 0.08)
             r('shin.R', f, dx=0.75 * max(0.0, -c) ** 1.6 + 0.08)
             r('foot.L', f, dx=0.25 * s)
@@ -328,6 +371,41 @@ def animate_boar(R, attack='thrust', mount=False, brace=False, seated=False, wal
 
     def strike():
         # (frame, wind, hit): anticipation to 14, strike lands at 21 (70%), follow-through, recover.
+        if attack == 'throw':
+            # Javelin or boulder: cock the arm back with the body turned, step and hurl at 21.
+            for f, w, h in ((1, 0, 0), (8, 0.6, 0), (16, 1, 0), (19, 0.7, 0.3), (21, 0, 1), (25, 0, 0.7), (30, 0, 0)):
+                base(f)
+                r('upperarm.R', f, dx=-2.2 * w - 1.2 * h, dz=0.5 * w)
+                r('forearm.R', f, dx=-1.0 * w + 0.2 * h)
+                r('chest', f, dz=0.45 * w - 0.35 * h, dx=-0.08 * w + 0.15 * h)
+                r('spine', f, dz=0.12 * w - 0.1 * h)
+                r('upperarm.L', f, dx=-0.9 * w - 0.3 * h, dz=-0.3 * w)
+                r('head', f, dz=-0.2 * w)
+                if not seated:
+                    at('hips', f, dz=-0.03 * w - 0.02 * h)
+                    r('thigh.L', f, dx=-0.4 * h + 0.15 * w)
+                    r('shin.L', f, dx=0.3 * h + 0.1 * w)
+                    r('thigh.R', f, dx=0.3 * h)
+            return
+        if attack in ('smash', 'staff'):
+            # Two hands overhead (axe, cleaver, staff), a held beat, then down with the whole body.
+            big = attack == 'smash'
+            for f, w, h in ((1, 0, 0), (9, 0.6, 0), (16, 1, 0), (19, 1, 0), (21, 0, 1), (25, 0, 1.05), (30, 0, 0)):
+                base(f)
+                for s_, sg in (('R', 1), ('L', -1)):
+                    r(f'upperarm.{s_}', f, dx=-2.7 * w - 0.9 * h, dz=sg * (0.35 * w - 0.1 * h) * (1 if big else 0.4))
+                    r(f'forearm.{s_}', f, dx=-0.6 * w - 0.2 * h)
+                r('weapon', f, dx=-0.4 * w + 0.6 * h)
+                r('chest', f, dx=-0.25 * w + 0.45 * h)
+                r('spine', f, dx=-0.08 * w + 0.2 * h)
+                r('head', f, dx=0.2 * w - 0.25 * h)
+                r('jaw', f, dx=0.3 * h)
+                if not seated:
+                    at('hips', f, dz=0.02 * w - 0.06 * h)
+                    for s_ in 'RL':
+                        r(f'thigh.{s_}', f, dx=-0.3 * h)
+                        r(f'shin.{s_}', f, dx=0.5 * h)
+            return
         if attack == 'hook':
             frames = [(1, 0, 0), (8, 0.6, 0), (15, 1, 0), (19, 0.4, 0.6), (21, 0, 1), (24, 0, 1.1), (30, 0, 0)]
             for f, w, h in frames:
@@ -367,6 +445,35 @@ def animate_boar(R, attack='thrust', mount=False, brace=False, seated=False, wal
                 r('thigh.R', f, dx=0.25 * h - 0.15 * w)
                 r('shin.R', f, dx=0.15 * w)
     clip('attack', P, 30, strike)
+
+    if cast:
+        # Casting / healing: staff raised, the free hand held out, a sway as the power gathers.
+        def casting():
+            for f, k in ((1, 0), (10, 1), (20, 0.85), (30, 1), (40, 0)):
+                base(f)
+                r('upperarm.R', f, dx=-1.7 * k, dz=0.2 * k)
+                r('forearm.R', f, dx=-0.4 * k)
+                r('upperarm.L', f, dx=-1.2 * k, dz=-0.5 * k)
+                r('forearm.L', f, dx=-0.5 * k)
+                r('chest', f, dx=-0.15 * k)
+                r('head', f, dx=-0.2 * k)
+                r('jaw', f, dx=0.3 * k)
+        clip('cast', P, 40, casting)
+
+    if work:
+        # Chop, mine and hammer: tool up behind the head, down hard, a short rebound.
+        def labour():
+            for f, k in ((1, 0.0), (9, 1.0), (13, -0.35), (16, -0.2), (20, 0.0)):
+                up = max(0.0, k)
+                down = max(0.0, -k)
+                r('upperarm.R', f, dx=-2.5 * up - 0.8 * down)
+                r('upperarm.L', f, dx=-2.2 * up - 0.8 * down, dz=-0.3 * (up + down))
+                r('forearm.R', f, dx=-0.6 * up)
+                r('forearm.L', f, dx=-0.6 * up)
+                r('chest', f, dx=-0.12 * up + 0.3 * down)
+                r('spine', f, dx=0.1 * down)
+                at('hips', f, dz=-0.03 * down)
+        clip('work', P, 20, labour)
 
     if mount:
         # Climb aboard (the 2 s of mounting, played in time with it): step up to the flank, grab the

@@ -92,6 +92,8 @@ MODELS = {
 
 for _n in ('boarguard', 'lizardkeeper', 'tusksentinel', 'armoredlizard', 'lizardrider'):
     MODELS[_n] = (lambda n: lambda: getattr(__import__('myr'), n)())(_n)
+for _n in ('scavenger', 'gnoll', 'huntmaster', 'toadshaman', 'oracle', 'ogre', 'minotaur', 'marshscout', 'boarrider', 'chieftain'):
+    MODELS[_n] = (lambda n: lambda: getattr(__import__('folk'), n)())(_n)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(MODELS)
@@ -102,6 +104,6 @@ if __name__ == '__main__':
         MODELS[n]()
         path = os.path.join(OUT, f'{n}.glb')
         # Triangle budgets: armies of a hundred units must stay light; buildings are few.
-        budget = int(os.environ.get('BUDGET', 0)) or (45000 if n.startswith('b_') else 24000 if n in ('lizardrider', 'armoredlizard') else 16000)
+        budget = int(os.environ.get('BUDGET', 0)) or (45000 if n.startswith('b_') else 24000 if n in ('lizardrider', 'armoredlizard', 'boarrider') else 16000)
         before, after = blib.export(path, budget)
         print(n, os.path.getsize(path), 'bytes', f'{before} -> {after} tris')
