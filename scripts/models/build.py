@@ -95,6 +95,13 @@ for _n in ('boarguard', 'lizardkeeper', 'tusksentinel', 'armoredlizard', 'lizard
 for _n in ('scavenger', 'gnoll', 'huntmaster', 'toadshaman', 'oracle', 'ogre', 'minotaur', 'marshscout', 'boarrider', 'chieftain'):
     MODELS[_n] = (lambda n: lambda: getattr(__import__('folk'), n)())(_n)
 
+import myr_buildings as MBL
+MODELS.update({
+    'b_clanhall': MBL.clanhall, 'b_clanhall_2': lambda: MBL.clanhall(2), 'b_clanhall_3': lambda: MBL.clanhall(3),
+    'b_burrow': MBL.burrow, 'b_warcamp': MBL.warcamp, 'b_timberyard': MBL.timberyard, 'b_bonewatch': MBL.bonewatch,
+    'b_shrine': MBL.shrine, 'b_scrapforge': MBL.scrapforge, 'b_brewhut': MBL.brewhut, 'b_ogrepit': MBL.ogrepit,
+})
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(MODELS)
     os.makedirs(OUT, exist_ok=True)

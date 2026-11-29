@@ -14,6 +14,7 @@ export function unitArt(t: UnitType): string {
 export function buildingArt(t: BuildingType | 'goldmine' | 'tree', tier = 1): string {
   if (t === 'hq' && tier > 1) return `${base}/b/${tier > 2 ? 'citadel' : 'castle'}.webp`;
   if (t === 'heartwood' && tier > 1) return `${base}/b/${tier > 2 ? 'ancient' : 'deepwood'}.webp`;
+  if (t === 'clanhall' && tier > 1) return `${base}/b/${tier > 2 ? 'stronghold' : 'warlodge'}.webp`;
   return `${base}/b/${t}.webp`;
 }
 
@@ -36,7 +37,8 @@ const SKILL_ART: Record<SkillId, string> = {
 };
 export const skillArt = (s: SkillId) => `${base}/${SKILL_ART[s]}.webp`;
 /** Mounting: the rider pair it makes. */
-export const mountArt = (wolf: boolean) => `${base}/s/${wolf ? 'mountwolf' : 'mount'}.webp`;
+export const mountArt = (animal: 'warbear' | 'naturewolf' | 'armoredlizard' | string | boolean) =>
+  `${base}/s/${animal === true || animal === 'naturewolf' ? 'mountwolf' : animal === 'armoredlizard' ? 'mountlizard' : 'mount'}.webp`;
 
 const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

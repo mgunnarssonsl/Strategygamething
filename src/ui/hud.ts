@@ -766,8 +766,8 @@ export class Hud {
           setTip(btn, a.tip, problem);
         }
         if (show && a.mount === 'mount') {
-          const wolf = own.some((u) => animalFor(u.type) === 'naturewolf');
-          btn.style.setProperty('--art', `url("${mountArt(wolf)}")`);
+          const animal = own.map((u) => animalFor(u.type)).find((a) => a) ?? 'warbear';
+          btn.style.setProperty('--art', `url("${mountArt(animal)}")`);
           btn.classList.toggle('active', this.client.targetMode === 'mount');
         }
         continue;

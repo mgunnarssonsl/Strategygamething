@@ -138,6 +138,22 @@ UNITS = {
     'wolfrider': ('16-elite-units.png', (28, 540, 478, 965), 'fit'),
     'wolfkeeper': ('16-elite-units.png', (538, 566, 672, 745), 'head'),
     'barksentinel': ('03-thornwild-army.png', None, 'fit'),
+    # Sheets 18-20: Myrclan.
+    'scavenger': ('20-myrclan-army.png', (40, 110, 470, 375), 'head'),
+    'boarguard': ('20-myrclan-army.png', (500, 110, 990, 375), 'head'),
+    'gnoll': ('20-myrclan-army.png', (1000, 110, 1500, 375), 'head'),
+    'marshscout': ('20-myrclan-army.png', (40, 395, 470, 650), 'fit'),
+    'boarrider': ('20-myrclan-army.png', (500, 395, 990, 650), 'fit'),
+    'toadshaman': ('20-myrclan-army.png', (1000, 395, 1500, 650), 'head'),
+    'ogre': ('20-myrclan-army.png', (40, 690, 470, 980), 'head'),
+    'minotaur': ('20-myrclan-army.png', (500, 690, 990, 980), 'head'),
+    'armoredlizard': ('20-myrclan-army.png', (1000, 690, 1510, 980), 'fit'),
+    'lizardkeeper': ('19-myrclan-mounting.png', (20, 130, 305, 560), 'head'),
+    'tusksentinel': ('20-myrclan-army.png', (500, 110, 990, 375), 'fit'),
+    'lizardrider': ('19-myrclan-mounting.png', (1215, 130, 1735, 560), 'fit'),
+    'chieftain': ('18-myrclan-heroes.png', (20, 150, 510, 680), 'head'),
+    'huntmaster': ('18-myrclan-heroes.png', (530, 150, 1000, 680), 'head'),
+    'oracle': ('18-myrclan-heroes.png', (1015, 150, 1520, 680), 'head'),
     'shifter': ('16-elite-units.png', (812, 522, 1038, 908), 'head'),
     'panther': ('16-elite-units.png', (1082, 612, 1508, 905), 'fit'),
 }
@@ -246,7 +262,25 @@ SKILLS = {
     'pounce': ('16-elite-units.png', (1300, 612, 1508, 800)),
     'mount': ('16-elite-units.png', (20, 92, 445, 478)),
     'mountwolf': ('16-elite-units.png', (28, 540, 478, 965)),
+    'mountlizard': ('19-myrclan-mounting.png', (1215, 130, 1735, 560)),
+    'brace': ('20-myrclan-army.png', (790, 200, 990, 375)),
+    'tailsweep': ('20-myrclan-army.png', (1000, 690, 1250, 980)),
 }
+
+# Myrclan buildings (sheet 17) and hero abilities (sheet 18).
+MYR_BUILDINGS = {
+    'clanhall': (20, 75, 380, 312), 'warlodge': (390, 75, 760, 312), 'stronghold': (768, 75, 1150, 312), 'burrow': (1160, 75, 1525, 312),
+    'warcamp': (20, 365, 380, 612), 'timberyard': (390, 365, 760, 612), 'bonewatch': (768, 365, 1150, 612), 'shrine': (1160, 365, 1525, 612),
+    'scrapforge': (20, 670, 380, 945), 'brewhut': (390, 670, 760, 945), 'ogrepit': (768, 670, 1150, 945),
+}
+MYR_ABILITIES = {
+    'gorecharge': (57, 705, 182, 808), 'warcry': (200, 705, 325, 808), 'endurance': (368, 705, 493, 808),
+    'markedprey': (563, 705, 688, 808), 'javelin': (710, 705, 835, 808), 'snare2': (853, 705, 978, 808),
+    'mist': (1040, 705, 1165, 808), 'bog': (1195, 705, 1320, 808), 'spirits': (1350, 705, 1475, 808),
+}
+# Myrclan research borrows the matching Crown and Thornwild upgrade art.
+MYR_RESEARCH = {'scrap1': 'weapons1', 'scrap2': 'weapons2', 'scrap3': 'weapons3', 'hide1': 'armor1', 'hide2': 'armor2', 'hide3': 'armor3',
+                'baskets': 'saws', 'javelins': 'longbows', 'sleds': 'carts', 'warlodge': None, 'stronghold': None, 'strongbrew': 'bloom'}
 
 
 def main():
@@ -277,6 +311,18 @@ def main():
         save(get(sh).crop(box), 'i', name, 96)
     for name, (sh, box) in RESEARCH.items():
         save(framed(cut(get(sh), box), 96, 'fit'), 'r', name, 96)
+    myrb = get('17-myrclan-buildings.png')
+    for name, box in MYR_BUILDINGS.items():
+        save(framed(cut(myrb, box), 128, 'fit'), 'b', name, 128)
+    myrh = get('18-myrclan-heroes.png')
+    for name, box in MYR_ABILITIES.items():
+        save(myrh.crop(box), 'a', name, 96)
+    for name, src in MYR_RESEARCH.items():
+        if src:
+            Image.open(os.path.join(OUT, 'r', f'{src}.webp')).save(os.path.join(OUT, 'r', f'{name}.webp'), 'WEBP', quality=82, method=6)
+        else:
+            box = MYR_BUILDINGS[name]
+            save(framed(cut(myrb, box), 96, 'fit'), 'r', name, 96)
     for name, (sh, box) in RESOURCES.items():
         art = cut(get(sh), box)
         os.makedirs(os.path.join(OUT, 'res'), exist_ok=True)
