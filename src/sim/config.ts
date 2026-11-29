@@ -606,7 +606,7 @@ export const CONFIG = {
     // Holds the line: a spear that bites deep into riders and beasts (see VS_MOUNTED).
     boarguard: {
       name: 'Boar Guard',
-      hp: 460,
+      hp: 430,
       speed: 2.6,
       radius: 0.37,
       sight: 8,
@@ -726,7 +726,7 @@ export const CONFIG = {
     // Signature line-breaker: its axe cleaves the enemies around its target (splash). Slow and big: kite it.
     minotaur: {
       name: 'Minotaur',
-      hp: 900,
+      hp: 820,
       speed: 2.7,
       radius: 0.42,
       sight: 8,
@@ -1487,9 +1487,9 @@ export const CONFIG = {
   /** Myrclan faction mechanics (see sim/myrclan.ts). Provisional until playtested. */
   myr: {
     /** Share of a slain enemy unit's gold cost plundered by a Myrclan killer. */
-    plunder: 0.12,
+    plunder: 0.08,
     /** Boar Guard and Tusk Sentinel spears against riders and beasts. */
-    spearVsMounted: 1.5,
+    spearVsMounted: 1.35,
     /** Minotaur cleave: other enemies struck around the target, and their share of the damage. */
     cleaveCap: 3,
     cleaveShare: 0.5,

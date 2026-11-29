@@ -22,6 +22,7 @@
 // It keeps a journal of its main decisions; the end screen shows it, so a
 // player can see what the computer was doing and why.
 
+import { braceFactor } from '../sim/myrclan';
 import { CONFIG, isHeroType, secondsToTicks, type AbilityId, type ArmyMix, type BuildingType, type ItemId, type ResearchId, type SkillId, type UnitType } from '../sim/config';
 import { isEnemy } from '../sim/combat';
 import type { Game } from '../sim/game';
@@ -66,6 +67,11 @@ const ELITE_KEY: Partial<Record<UnitType, ArmyUnit>> = {
   naturewolf: 'lancer',
   bearrider: 'lancer',
   wolfrider: 'lancer',
+  minotaur: 'guard',
+  tusksentinel: 'guard',
+  lizardkeeper: 'guard',
+  armoredlizard: 'lancer',
+  lizardrider: 'lancer',
 };
 /** The army-mix key for a unit type of either faction (null: not a soldier). */
 function armyKey(t: UnitType): ArmyUnit | null {
@@ -75,7 +81,7 @@ function armyKey(t: UnitType): ArmyUnit | null {
   return (Object.keys(ARMY_ROLE) as ArmyUnit[]).find((k) => ARMY_ROLE[k] === r) ?? null;
 }
 /** Elite units it trains directly (animals are trained for riders, see eliteArmy). */
-const TRAINED_ELITE = new Set<UnitType>(['musketeer', 'shifter']);
+const TRAINED_ELITE = new Set<UnitType>(['musketeer', 'shifter', 'minotaur']);
 const isScout = (t: UnitType) => unitRole(t) === 'scout';
 const isRole = (t: BuildingType, r: BuildingRole) => buildingRole(t) === r;
 /** Buildings that train soldiers. */
@@ -1049,6 +1055,20 @@ export class ComputerPlayer {
           continue;
         }
         if (!foes.length) continue;
+        // Myrclan: Endurance when the Chieftain is taking a beating; Healing Mist on the wounded.
+        if (def.effect === 'endure') {
+          if (h.hp < h.maxHp * 0.7 && tryCast(ability, -1)) break;
+          continue;
+        }
+        if (def.effect === 'mist') {
+          const wounded = allies.filter((u) => u.hp < u.maxHp * 0.75);
+          const best = wounded.reduce<{ u: Unit; n: number } | null>((acc, a) => {
+            const n = wounded.filter((g) => dist(g, a) <= def.radius).length;
+            return !acc || n > acc.n ? { u: a, n } : acc;
+          }, null);
+          if (best && best.n >= 2 && tryCast(ability, -1, best.u.x, best.u.y)) break;
+          continue;
+        }
         if (def.target === 'ally') {
           if (hurt && tryCast(ability, hurt.id)) break;
         } else if (def.target === 'enemy') {
@@ -1133,6 +1153,14 @@ export class ComputerPlayer {
         if ((shooters >= 2) !== u.stance) use(u, 'stance', -1);
         continue;
       }
+      if (u.type === 'tusksentinel') {
+        // Brace while holding a front against a crowd; drop it to move on or when flanked.
+        const front = near.filter((f) => braceFactor({ ...u, stance: true }, f) < 1).length;
+        const want = near.length >= 2 && front >= near.length - 1;
+        if (want !== u.stance) use(u, 'brace', -1);
+        continue;
+      }
+      if (u.type === 'lizardrider' && near.length >= 2 && use(u, 'tailsweep', -1)) continue;
       if (u.type === 'shifter' || u.type === 'panther') {
         // Panther to cross the map and chase, warrior to hold a fight.
         const fighting = near.length > 0;
