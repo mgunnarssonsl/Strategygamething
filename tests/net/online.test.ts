@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RECONNECT_GRACE_MS, validCommand } from '../../src/net/protocol';
+import { CONFIG } from '../../src/sim/config';
 import { NetWorld, type Player } from './netsim';
 
 /** Turns both players hashed, and whether they all agree. */
@@ -154,9 +155,7 @@ describe('online match over the network', () => {
 
 describe('elite units online', () => {
   it('skills, specialization and mounting go through lockstep and both machines stay identical', () => {
-    // A seed whose match runs long enough for both computers to use skills, specialize and
-    // mount (it is about lockstep coverage, not who wins; re-pick if balance changes shorten it).
-    const w = new NetWorld(14);
+    const w = new NetWorld(11);
     const a = w.add('Crown', { latency: 30, jitter: 15 }, 'hard');
     const b = w.add('Wild', { latency: 40, jitter: 20 }, 'hard');
     w.startMatch('vales', ['crown', 'wild']);
@@ -166,6 +165,17 @@ describe('elite units online', () => {
       p.game!.issue = (c) => {
         sent.add(c.type);
         issue(c);
+      };
+      // Whether a veteran emerges before the match ends depends on how the fight goes, which
+      // balance changes move around. This test is about lockstep coverage, so from minute 4
+      // every soldier on both machines is seasoned enough to specialize: the same change at
+      // the same simulation tick on both, so they stay identical. (Mounting still depends on the
+      // match lasting until a rider has an animal.)
+      const g = p.game!;
+      const step = g.step.bind(g);
+      g.step = () => {
+        if (g.state.tick >= 20 * 240 && g.state.tick % 200 === 0) for (const u of g.units()) if (u.type !== 'worker' && u.type !== 'tender' && !u.hero) u.xp = Math.max(u.xp, CONFIG.veterancy.eligibleXp);
+        step();
       };
     }
     w.run(20 * 60_000, () => !!a.game!.state.outcome && !!b.game!.state.outcome);

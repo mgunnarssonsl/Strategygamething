@@ -231,7 +231,7 @@ export const CONFIG = {
       carryWood: 10,
       mineSeconds: 2.0,
       /** Tenders coax wood from living trees: slower, but the tree is never used up. */
-      chopSeconds: 0.85,
+      chopSeconds: 0.95,
       woodPerChop: 1,
       cost: { gold: 70, wood: 0 },
       trainSeconds: 15,
@@ -621,7 +621,7 @@ export const CONFIG = {
       armorType: 'heavy' as ArmorType,
       xp: 35,
       bounty: 0,
-      attack: { type: 'normal' as AttackType, damage: 13, range: 0.5, cooldown: 1.35, windup: 0.4, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 0 },
+      attack: { type: 'normal' as AttackType, damage: 14, range: 0.5, cooldown: 1.35, windup: 0.4, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 0 },
     },
     // Lean hyena-folk javelin thrower.
     gnoll: {
