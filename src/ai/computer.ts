@@ -588,10 +588,17 @@ export class ComputerPlayer {
     ];
     // Reward against distance: a rich mine is worth a longer walk, a small one less.
     const cost = (m: ResourceNode) => dist(m, home) - CONFIG.ai.richMineBonus * (m.miners - CONFIG.resources.goldmine.maxMiners) - (m.amount >= CONFIG.mineKinds.standard.gold ? CONFIG.ai.fullMineBonus : 0);
-    return game
+    const free = game
       .resources()
       .filter((m) => m.type === 'goldmine' && m.amount > 2000)
-      .filter((m) => !keeps.some((b) => distToRect(m.x, m.y, b) < 12))
+      .filter((m) => !keeps.some((b) => distToRect(m.x, m.y, b) < 12));
+    // Its own half first. A camp it has not seen yet is not proof a mine is open: without this,
+    // when every mine on its side is guarded (Twin Vales) it walked across the map to settle an
+    // unscouted mine beside the enemy. Guarded mines at home get their camp cleared instead.
+    const me = game.state.starts[this.player];
+    const foes = game.state.starts.filter((_, p) => p !== this.player && !game.player(p).neutral);
+    const ownHalf = free.filter((m) => !me || foes.every((e) => dist(m, me) < dist(m, e)));
+    return (ownHalf.length ? ownHalf : free)
       .filter((m) => allowGuarded || !this.campsSeen.some((c) => dist(c, m) < 9)) // guarded: clear it first
       .filter((m) => !this.dangerAt(m, this.profile.readsIntel ? 14 : 9))
       .sort((a, b) => cost(a) - cost(b))[0];

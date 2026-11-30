@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ComputerPlayer } from '../src/ai/computer';
 import { kill } from '../src/sim/combat';
 import { CONFIG, secondsToTicks } from '../src/sim/config';
+import { buildingRole } from '../src/sim/factions';
 import { Game } from '../src/sim/game';
 import { generateMap } from '../src/sim/mapgen';
 import { MAPS } from '../src/sim/maps';
@@ -214,4 +215,30 @@ describe('computer scouting', () => {
       }
       expect(g.vision.remembered(0).some((m) => m.id === foe.id)).toBe(true);
     }, 30_000);
+});
+
+describe('computer expansions', () => {
+  // On Twin Vales every expansion mine on a player's own half has a camp. A computer that had not
+  // seen the enemy's camps yet used to walk across the map and settle beside the enemy instead.
+  it('expand on their own half, clearing a home camp first, rather than settling beside the enemy', () => {
+    for (const seat of [0, 1]) {
+      const g = Game.create(3, 'vales', seat === 0 ? ['crown', 'wild'] : ['wild', 'crown']);
+      const ais = [0, 1].map((p) => new ComputerPlayer(p, 'hard'));
+      const starts = g.state.starts;
+      const keeps = new Set<number>();
+      for (let t = 0; t < secondsToTicks(9 * 60) && !g.state.outcome; t++) {
+        g.step();
+        for (const a of ais) a.update(g);
+        for (const b of g.buildings()) if (buildingRole(b.type) === 'hq' && b.progress < 1) keeps.add(b.id);
+        for (const id of keeps) {
+          const b = g.building(id);
+          if (!b) continue;
+          const own = Math.hypot(b.x - starts[b.owner].x, b.y - starts[b.owner].y);
+          const enemy = Math.hypot(b.x - starts[1 - b.owner].x, b.y - starts[1 - b.owner].y);
+          expect(own, `player ${b.owner}'s Keep at ${b.x},${b.y}`).toBeLessThan(enemy);
+        }
+      }
+      expect(keeps.size).toBeGreaterThan(0);
+    }
+  }, 120_000);
 });
