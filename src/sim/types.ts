@@ -92,7 +92,7 @@ export interface HeroState {
  */
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */
-  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure';
+  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar';
   until: number;
   amount: number;
 }
@@ -336,6 +336,10 @@ export interface Unit extends EntityBase {
   prayerReady: number;
   /** Tick it was last damaged (regrowth waits a while after). */
   hurt: number;
+  /** Tick its last attack landed or was loosed (Thornwild regrowth also waits after fighting). */
+  fought: number;
+  /** Boar Rider: tiles run since its last blow (a Gore when it lands primed). */
+  momentum: number;
   /** Veterancy experience this match (troops only), and the part of it earned from neutral camps. */
   xp: number;
   nxp: number;
@@ -403,6 +407,8 @@ export interface Projectile {
   attackType: AttackType;
   /** Stun applied on hit, in ticks. */
   stun: number;
+  /** Briar Slinger thorns: slow share applied on hit (absent or 0 for none). */
+  slow?: number;
   /**
    * Area damage radius. A projectile with splash flies to a fixed ground
    * point (where the target stood at launch) instead of homing.
@@ -539,6 +545,8 @@ export type GameEvent =
   | { type: 'noDropoff'; player: number; x: number; y: number }
   | { type: 'chop'; x: number; y: number; id: number }
   | { type: 'tend'; x: number; y: number; id: number }
+  /** A Boar Rider's primed blow lands: impact at the target, the rider is winded. */
+  | { type: 'gore'; x: number; y: number; id: number; targetId: number; blocked: boolean }
   | { type: 'buildingComplete'; player: number; id: number; x: number; y: number }
   | { type: 'cantBuild'; player: number; reason: string; x: number; y: number }
   | { type: 'waveIncoming'; wave: number; of: number }

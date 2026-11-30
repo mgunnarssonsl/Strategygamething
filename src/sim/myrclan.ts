@@ -17,7 +17,7 @@
 // - Zones and traps live in state.zones, last a fixed time, and never change
 //   the terrain. Everything here runs in entity-id order (deterministic).
 
-import { CONFIG, secondsToTicks, type AbilityId } from './config';
+import { CONFIG, secondsToTicks, TICK_RATE, type AbilityId } from './config';
 import { dealDamage, isEnemy, targetable } from './combat';
 import { unitFaction, unitRole } from './factions';
 import type { Game } from './game';
@@ -257,3 +257,47 @@ export function trapVisible(game: Game, z: Zone, viewer: number): boolean {
 }
 
 export const isMyrUnit = (t: Unit['type']) => unitFaction(t) === 'myr';
+
+// ---- Gore (Boar Rider) ------------------------------------------------------------------
+//
+// A run-up primes the rider; its next blow lands as a Gore (heavy damage and a daze) and
+// leaves it winded for a few seconds: slower, weaker armor, slower to strike again. The
+// opening is the counterplay: absorb the first blow (armor, Brace, Shield Stance, spears)
+// and punish the winded rider, or deny the run-up by meeting it early. A raised shield
+// turns the Gore aside: the rider is staggered instead of its target.
+
+export const gores = (t: Unit['type']) => CONFIG.myr.gore.units.includes(t);
+export const winded = (u: Unit) => u.buffs.some((b) => b.kind === 'winded');
+export const primed = (u: Unit) => gores(u.type) && u.momentum >= CONFIG.myr.gore.runUp;
+
+/** Per tick, after movement: run-up builds while moving, bleeds away standing still. */
+export function updateMomentum(u: Unit): void {
+  const g = CONFIG.myr.gore;
+  if (winded(u) || u.dash) {
+    u.momentum = 0;
+    return;
+  }
+  const moved = len(u.x - u.px, u.y - u.py);
+  u.momentum = moved > 0.02 ? Math.min(g.cap, u.momentum + moved) : Math.max(0, u.momentum - g.decay / TICK_RATE);
+}
+
+/** A primed blow landed on `t` (still alive): daze it, wind the rider, show the impact. */
+export function goreImpact(game: Game, u: Unit, t: Unit | null, x: number, y: number): void {
+  const g = CONFIG.myr.gore;
+  // A raised shield (Shield Stance, or a Brace facing the rider) takes the blow: the rider is
+  // the one staggered, and the shield-bearer keeps its feet.
+  const blocked = !!t && t.stance && (!braces(t) || braceFactor(t, u) < 1);
+  if (t && game.state.entities[t.id] && !blocked) {
+    interrupt(game, t);
+    t.stun = Math.max(t.stun, secondsToTicks(g.stun * (t.hero ? 0.5 : 1)));
+    t.swing = 0;
+  }
+  if (blocked) {
+    interrupt(game, u);
+    u.stun = Math.max(u.stun, secondsToTicks(g.blockedStun));
+    u.swing = 0;
+  }
+  u.buffs = u.buffs.filter((b) => b.kind !== 'winded');
+  u.buffs.push({ kind: 'winded', until: game.state.tick + secondsToTicks(g.windedSeconds), amount: 1 });
+  game.emit({ type: 'gore', x, y, id: u.id, targetId: t?.id ?? -1, blocked });
+}

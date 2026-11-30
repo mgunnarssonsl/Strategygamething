@@ -18,7 +18,7 @@ import type { GameState } from '../sim/types';
 import type { ReplayLog } from '../replay/replay';
 
 export const SAVE_FORMAT = 'ironvale-save';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** The match settings a save was started with (same shape as the start screen's). */
 export interface SavedMatch {
@@ -92,6 +92,17 @@ const MIGRATIONS: Record<number, (save: Record<string, unknown>) => Record<strin
   4: (save) => {
     const state = save.state as Record<string, unknown> | undefined;
     if (state) state.zones ??= [];
+    return save;
+  },
+  // 5 -> 6: faction combat identities. Units remember when they last fought
+  // (Thornwild regrowth waits after fighting) and Boar Riders their run-up.
+  5: (save) => {
+    const state = save.state as { entities?: Record<string, Record<string, unknown>> } | undefined;
+    for (const e of Object.values(state?.entities ?? {})) {
+      if (e.kind !== 'unit') continue;
+      e.fought ??= -1e9;
+      e.momentum ??= 0;
+    }
     return save;
   },
 };

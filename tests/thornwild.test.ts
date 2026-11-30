@@ -112,12 +112,13 @@ describe('regrowth', () => {
     run(g, secondsToTicks(W.regenDelay - 1));
     expect(t.hp).toBe(half);
     run(g, secondsToTicks(11));
-    expect(t.hp).toBeGreaterThanOrEqual(half + W.unitRegen * 9);
-    expect(t.hp).toBeLessThanOrEqual(half + W.unitRegen * 12);
+    const perSecond = W.unitRegen + W.unitRegenShare * t.maxHp;
+    expect(t.hp).toBeGreaterThanOrEqual(half + perSecond * 9);
+    expect(t.hp).toBeLessThanOrEqual(half + perSecond * 12);
     expect(c.hp).toBe(c.maxHp / 2);
   });
 
-  it('being hit again restarts the wait; Deep Roots doubles the rate', () => {
+  it('being hit again restarts the wait; Deep Roots multiplies the rate', () => {
     const rate = (deep: boolean) => {
       const { g } = setup();
       if (deep) g.player(0).research.deeproots = true;

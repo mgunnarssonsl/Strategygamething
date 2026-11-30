@@ -69,7 +69,8 @@ export function armorValue(game: Game, t: Unit | Building): number {
   let a: number = CONFIG.units[t.type].armor;
   if (upgradesArmor(t.type)) a += CONFIG.tech.armorBonus * levels(game, t.owner, upgrades(game, t.owner).armor);
   if (t.hero && isHeroType(t.type)) a += CONFIG.heroTypes[t.type].armorPerLevel * (t.hero.level - 1) + itemBonus(t, 'armor');
-  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t);
+  const winded = t.buffs.some((b) => b.kind === 'winded') ? CONFIG.myr.gore.windedArmor : 0;
+  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t) + winded;
 }
 
 /** A player's research, by what it does (their faction's names). */

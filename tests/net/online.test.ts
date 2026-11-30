@@ -154,7 +154,9 @@ describe('online match over the network', () => {
 
 describe('elite units online', () => {
   it('skills, specialization and mounting go through lockstep and both machines stay identical', () => {
-    const w = new NetWorld(11);
+    // A seed whose match runs long enough for both computers to use skills, specialize and
+    // mount (it is about lockstep coverage, not who wins; re-pick if balance changes shorten it).
+    const w = new NetWorld(14);
     const a = w.add('Crown', { latency: 30, jitter: 15 }, 'hard');
     const b = w.add('Wild', { latency: 40, jitter: 20 }, 'hard');
     w.startMatch('vales', ['crown', 'wild']);

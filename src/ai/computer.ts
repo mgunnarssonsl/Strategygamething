@@ -22,7 +22,7 @@
 // It keeps a journal of its main decisions; the end screen shows it, so a
 // player can see what the computer was doing and why.
 
-import { braceFactor } from '../sim/myrclan';
+import { braceFactor, gores, primed, winded } from '../sim/myrclan';
 import { CONFIG, isHeroType, secondsToTicks, type AbilityId, type ArmyMix, type BuildingType, type ItemId, type ResearchId, type SkillId, type UnitType } from '../sim/config';
 import { isEnemy } from '../sim/combat';
 import type { Game } from '../sim/game';
@@ -35,7 +35,7 @@ import { researched, researchPending, researchProblem } from '../sim/tech';
 import type { Building, Entity, ResourceNode, Unit } from '../sim/types';
 import { findSite } from './placement';
 import { flareProblem } from '../sim/commands';
-import { buildingRole, FACTION, isWorker, unitFaction, unitRole, type BuildingRole, type Faction, type UnitRole } from '../sim/factions';
+import { buildingRole, FACTION, isHealer, isWorker, unitFaction, unitRole, type BuildingRole, type Faction, type UnitRole } from '../sim/factions';
 import { rulesOf } from '../sim/rules';
 import { composeProfile, type Difficulty, type Profile, type ProfileOverrides, type StyleId } from './profile';
 import { len } from '../sim/dmath';
@@ -123,6 +123,10 @@ export class ComputerPlayer {
   private lastDefend = -1e9;
   private lastWaveOrder = -1e9;
   private lastRaid = -1e9;
+  private lastDive = -1e9;
+  private lastPursue = -1e9;
+  /** When its last wave came home (Thornwild waits for the army to regrow before the next). */
+  private waveEnded = -1e9;
   private lastFocus = -1e9;
   private lastIdleCheck = -1e9;
   /** First tick of the current threat at its base (reaction delay). */
@@ -1150,7 +1154,9 @@ export class ComputerPlayer {
       const near = foes.filter((f) => dist(f, u) < 3);
       if (u.type === 'sentinel') {
         const shooters = foes.filter((f) => CONFIG.units[f.type].attack.projectileSpeed > 0 && dist(f, u) < 9).length;
-        if ((shooters >= 2) !== u.stance) use(u, 'stance', -1);
+        // A primed Boar Rider bearing down: a raised shield turns its Gore aside.
+        const charging = foes.some((f) => primed(f) && dist(f, u) < 5);
+        if ((shooters >= 2 || charging) !== u.stance) use(u, 'stance', -1);
         continue;
       }
       if (u.type === 'tusksentinel') {
@@ -1234,6 +1240,54 @@ export class ComputerPlayer {
     }
   }
 
+  /**
+   * Myrclan breaks the line: Boar Riders with a run-up go past the front for the archers,
+   * casters and healers behind it, rather than grinding against shields.
+   */
+  private dive(game: Game, army: Unit[], enemies: Array<Unit | Building>): void {
+    const now = game.state.tick;
+    if (!this.profile.focusFire || now - this.lastDive < secondsToTicks(2)) return;
+    this.lastDive = now;
+    const soft = enemies.filter((e): e is Unit => e.kind === 'unit' && !e.hidden && !game.player(e.owner).neutral && !e.hero && (CONFIG.units[e.type].attack.projectileSpeed > 0 || isHealer(e.type)));
+    if (!soft.length) return;
+    for (const u of army) {
+      if (!gores(u.type) || winded(u) || u.swing > 0) continue;
+      const o = u.order;
+      if (o?.type !== 'attack' && o?.type !== 'attackMove') continue;
+      const cur = o.targetId >= 0 ? game.unit(o.targetId) : undefined;
+      if (cur && soft.includes(cur)) continue;
+      const pick = soft.filter((s) => dist(s, u) < CONFIG.ai.diveRange).sort((a, b) => dist(a, u) - dist(b, u))[0];
+      if (!pick) continue;
+      game.issue({ type: 'attack', player: this.player, units: [u.id], targetId: pick.id });
+      const to = this.waveTarget;
+      if (to && this.wave.includes(u.id)) game.issue({ type: 'attackMove', player: this.player, units: [u.id], x: to.x, y: to.y, queued: true });
+    }
+  }
+
+  /**
+   * Any faction: cavalry runs down badly hurt enemies that are leaving the fight, so a
+   * wounded unit slipping away to regrow or be healed is not safe for free.
+   */
+  private pursue(game: Game, army: Unit[], enemies: Array<Unit | Building>): void {
+    const now = game.state.tick;
+    if (!this.profile.focusFire || now - this.lastPursue < secondsToTicks(1)) return;
+    this.lastPursue = now;
+    const fleeing = enemies.filter((e): e is Unit => e.kind === 'unit' && !e.hidden && !game.player(e.owner).neutral && !e.hero && e.hp < e.maxHp * CONFIG.ai.pursueShare && e.move?.state === 'moving' && e.swing === 0);
+    if (!fleeing.length) return;
+    for (const u of army) {
+      if (unitRole(u.type) !== 'cavalry' || winded(u) || u.swing > 0) continue;
+      const o = u.order;
+      if (o?.type !== 'attack' && o?.type !== 'attackMove') continue;
+      const cur = o.targetId >= 0 ? game.unit(o.targetId) : undefined;
+      if (cur && fleeing.includes(cur)) continue;
+      const pick = fleeing.filter((f) => dist(f, u) < CONFIG.ai.pursueRange).sort((a, b) => a.hp - b.hp)[0];
+      if (!pick) continue;
+      game.issue({ type: 'attack', player: this.player, units: [u.id], targetId: pick.id });
+      const to = this.waveTarget;
+      if (to && this.wave.includes(u.id)) game.issue({ type: 'attackMove', player: this.player, units: [u.id], x: to.x, y: to.y, queued: true });
+    }
+  }
+
   // ---- military ---------------------------------------------------------------
 
   private military(game: Game, army: Unit[], workers: Unit[], buildings: Building[], keeps: Building[], spare: number): void {
@@ -1255,6 +1309,8 @@ export class ComputerPlayer {
     this.eliteArmy(game, army, buildings, spare);
     this.heroErrands(game, army, enemies, keeps, spare);
     this.focusFire(game, fit, enemies);
+    this.dive(game, fit, enemies);
+    this.pursue(game, fit, enemies);
 
     if (threats.length) {
       if (this.threatSince < 0) this.threatSince = now;
@@ -1280,7 +1336,7 @@ export class ComputerPlayer {
       // An enemy with more bases than this one is spread thin: hit it sooner.
       const greedy = this.profile.readsIntel && this.knownEnemyHalls(game) > keeps.length;
       const attackAt = this.profile.firstAttackSeconds * (greedy ? CONFIG.ai.greedAttackTiming : 1);
-      if (seconds >= attackAt && home.length >= needed && this.favourable(game, home, enemies)) {
+      if (seconds >= attackAt && home.length >= needed && this.favourable(game, home, enemies) && !this.regrowing(game, home)) {
         this.launch(game, home, 'attack');
       } else if (raidReady && home.length >= CONFIG.ai.raidSize && this.raidTarget(game)) {
         // The fastest few go for the enemy's Laborers while the rest stay home.
@@ -1408,6 +1464,7 @@ export class ComputerPlayer {
       const s = keeps[0] ? this.staging(game, keeps[0]) : null;
       if (s) game.issue({ type: 'move', player: P, units: this.wave, x: s.x, y: s.y });
       if (why) this.note(game, why);
+      this.waveEnded = now;
       this.endWave(grow);
     };
     const c = centroid(waveUnits);
@@ -1423,6 +1480,18 @@ export class ComputerPlayer {
       const engaged = facing.some((e) => waveUnits.some((u) => dist(u, e) < CONFIG.ai.engagedRange));
       const odds = engaged ? CONFIG.ai.hopelessOdds : CONFIG.ai.retreatOdds;
       if (theirs > this.strength(waveUnits) * odds) return goHome(this.waveKind === 'attack', engaged ? 'Losing a fight badly: pulling out.' : 'Spotted a stronger force: falling back before contact.');
+    }
+    // Thornwild: badly hurt troops slip out of the fight to regrow and rejoin later, rather than
+    // trading themselves away (they are only safe if nobody chases them).
+    if (this.profile.judgeFights && game.player(this.player).faction === 'wild' && this.waveKind === 'attack') {
+      const facing = enemies.filter((e): e is Unit => e.kind === 'unit' && !game.player(e.owner).neutral && dist(e, c) < 12);
+      const out = waveUnits.filter((u) => !u.hero && u.hp < u.maxHp * CONFIG.ai.regrowPullback && facing.some((e) => dist(u, e) < CONFIG.ai.engagedRange));
+      const s = keeps[0] ? this.staging(game, keeps[0]) : null;
+      if (out.length && s && out.length < waveUnits.length) {
+        game.issue({ type: 'move', player: P, units: out.map((u) => u.id), x: s.x, y: s.y });
+        const gone = new Set(out.map((u) => u.id));
+        this.wave = this.wave.filter((id) => !gone.has(id));
+      }
     }
     if (this.waveKind === 'raid') {
       if (now - this.waveStart > secondsToTicks(CONFIG.ai.raidSeconds)) return goHome(false, 'Raid over: back home.');
@@ -1553,6 +1622,20 @@ export class ComputerPlayer {
   }
 
   /** Army strength: hit points times damage per second, summed. */
+  /** Thornwild holds its next attack while the army home from the last one is still regrowing. */
+  private regrowing(game: Game, home: Unit[]): boolean {
+    if (!this.profile.judgeFights || game.player(this.player).faction !== 'wild') return false;
+    if (game.state.tick - this.waveEnded > secondsToTicks(CONFIG.ai.regrowWait)) return false;
+    let hp = 0;
+    let max = 0;
+    for (const u of home) {
+      if (isWorker(u.type)) continue;
+      hp += u.hp;
+      max += u.maxHp;
+    }
+    return max > 0 && hp < max * CONFIG.ai.regrowHold;
+  }
+
   private strength(units: Unit[]): number {
     let s = 0;
     for (const u of units) {

@@ -3,6 +3,7 @@
 // and answers picking queries for the input layer.
 
 import { mountFor } from '../sim/elite';
+import { primed, winded } from '../sim/myrclan';
 import { UNIT_SIZE } from './rig';
 import { woodCarry } from '../sim/tech';
 import { teamColor } from '../ui/view';
@@ -841,6 +842,12 @@ export class World3D {
         this.addColumn(e.x, e.y, now, '#ffd84a', 1.0);
       } else if (e.type === 'heal') {
         this.burst(e.x, 0.9, e.y, 6, '#7dff8a', 0.8, now);
+      } else if (e.type === 'gore') {
+        // The primed blow lands: a heavy burst of earth and a dazing flash, and a short wave.
+        this.burst(e.x, 0.4, e.y, 26, '#8a6a48', 3.2, now);
+        // Turned aside by a raised shield: white sparks instead of the dazing flash.
+        this.burst(e.x, 1.0, e.y, e.blocked ? 16 : 10, e.blocked ? '#ffffff' : '#ffcf6a', 2.0, now);
+        this.addWave(e.x, e.y, now, '#ffb060', 1.6, 0.45);
       } else if (e.type === 'impact') {
         this.burst(e.x, 0.3, e.y, 18, '#8a7c68', 2.6, now);
         this.burst(e.x, 0.3, e.y, 6, '#ffb060', 1.6, now);
@@ -1365,6 +1372,14 @@ export class World3D {
     v.root.position.set(x, 0, y);
     // Charges, leaps and pounces kick up dust.
     if (u.dash && Math.random() < 0.6) this.burst(x, 0.12, y, 2, '#a8916c', 0.7, now);
+    // A Boar Rider with a full run-up (its next blow is a Gore) churns up dust and sparks at the tusks.
+    const goreReady = primed(u);
+    if (goreReady && u.swing === 0 && Math.random() < 0.7) {
+      this.burst(x - Math.cos(u.facing) * 0.5, 0.15, y - Math.sin(u.facing) * 0.5, 4, '#b8915c', 1.1, now);
+      this.burst(x + Math.cos(u.facing) * 0.6, 0.7, y + Math.sin(u.facing) * 0.6, 1, '#ffb060', 0.5, now);
+    }
+    // Winded after a Gore: the beast blows steam, a window to punish it.
+    if (winded(u) && Math.random() < 0.2) this.burst(x + Math.cos(u.facing) * 0.7, 0.9, y + Math.sin(u.facing) * 0.7, 2, '#e8e8e0', 0.5, now);
     const want = Math.atan2(Math.cos(u.facing), Math.sin(u.facing));
     let d = want - v.root.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1404,7 +1419,8 @@ export class World3D {
       if (hitAt !== undefined && now - hitAt < 0.18) g.body.rotation.x = -0.18 * (1 - (now - hitAt) / 0.18);
       else {
         if (hitAt !== undefined) this.flinches.delete(u.id);
-        g.body.rotation.x = 0;
+        // Lowered for the charge while primed; slumped while winded after a Gore.
+        g.body.rotation.x = goreReady && moving ? 0.16 : winded(u) ? 0.12 : 0;
       }
       const mode = o?.type === 'build' || o?.type === 'repair' ? 'hammer' : o?.type === 'gather' && o.res === 'gold' ? 'pick' : 'axe';
       // A Tender carries no axe to the trees: the tool goes away on wood duty, the fibre shows while tending.
@@ -1801,7 +1817,7 @@ export class World3D {
   }
 }
 
-const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure', string> = { cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
+const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar', string> = { winded: '#9a9a8a', briar: '#8fbf5a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
 
 function attacking(u: Unit): boolean {
   const t = u.order?.type;

@@ -274,7 +274,7 @@ function separate(game: Game, units: Unit[]): void {
 
 /** Walking speed: the unit's own, or its group's pace while marching together. */
 export function moveSpeed(u: Unit): number {
-  const speed = (CONFIG.units[u.type].speed + itemBonus(u, 'speed')) * (1 - buffAmount(u, 'slow')) * speedFactor(u);
+  const speed = (CONFIG.units[u.type].speed + itemBonus(u, 'speed')) * (1 - buffAmount(u, 'slow')) * (1 - buffAmount(u, 'briar')) * speedFactor(u);
   const o = u.order;
   if (o?.type === 'move' && o.pace) return Math.min(speed, o.pace);
   if (o?.type === 'attackMove' && o.pace && o.targetId < 0) return Math.min(speed, o.pace);

@@ -136,6 +136,9 @@ export function eventCues(events: GameEvent[], ctx: CueContext): CueHit[] {
       case 'tend':
         if (seen(e.x, e.y)) at('tend', e.x, e.y);
         break;
+      case 'gore':
+        if (seen(e.x, e.y)) at('thud', e.x, e.y);
+        break;
       case 'treeFelled':
         if (seen(e.x, e.y)) at('treeFall', e.x, e.y);
         break;

@@ -117,7 +117,7 @@ describe('specialization', () => {
     g.player(0).wood = 100;
     const a = g.addUnit('guard', 0, 20, 15);
     a.xp = V.eligibleXp;
-    a.hp = 210; // half health
+    a.hp = a.maxHp / 2; // half health
     g.issue({ type: 'specialize', player: 0, units: [a.id], into: 'bearwarden' });
     runUntil(g, () => a.type === 'bearwarden', 20 * 20);
     const c = CONFIG.specialize.bearwarden.cost;

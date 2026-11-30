@@ -161,13 +161,18 @@ export function stanceArmor(u: Unit): number {
 /** Multiplier on walking speed: Shield Stance slows; roots and dashes stop normal walking. */
 export function speedFactor(u: Unit): number {
   if (u.dash) return 0;
-  for (const b of u.buffs) if (b.kind === 'root') return 0;
-  if (!u.stance) return 1;
+  let f = 1;
+  for (const b of u.buffs) {
+    if (b.kind === 'root') return 0;
+    if (b.kind === 'winded') f = CONFIG.myr.gore.windedSpeed;
+  }
+  if (!u.stance) return f;
   return u.type === 'tusksentinel' ? CONFIG.skills.brace.speed : CONFIG.skills.stance.speed;
 }
 
 /** Extra share of attack cooldown (Shield Stance). */
 export function attackSlow(u: Unit): number {
+  if (u.buffs.some((b) => b.kind === 'winded')) return CONFIG.myr.gore.windedAttackSlow;
   if (!u.stance) return 0;
   return u.type === 'tusksentinel' ? CONFIG.skills.brace.attackSlow : CONFIG.skills.stance.attackSlow;
 }

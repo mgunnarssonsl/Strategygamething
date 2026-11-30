@@ -3,17 +3,28 @@
 // (or to the neutrals). Rules ask these tables rather than naming types, so
 // a second faction is data plus a few clearly named mechanics:
 //
-//   Ironvale Crown - builders raise every building by hand; sturdy units.
+// Combat identities: Crown holds the line, Myrclan breaks it, Thornwild
+// controls the rhythm of engagements.
+//
+//   Ironvale Crown - builders raise every building by hand. Heavily armoured
+//                    Guards and Shield Stance hold a front; Archers, Clerics
+//                    and siege behind it are soft and need protecting. Steady,
+//                    not explosive; flanks and exposed support are its weak spot.
 //   Thornwild      - Tenders plant buildings that grow on their own (slower,
 //                    weak while growing), harvest wood without felling trees
-//                    (slower), and everything regrows damage when left alone.
-//                    Units are cheaper and lighter one-on-one.
+//                    (slower), and everything regrows damage when left alone:
+//                    units only once they have stopped fighting for a while,
+//                    so pulling back and returning pays, and chasing punishes.
+//                    Briar thorns slow pursuers; Rootbind and Bark Shield
+//                    cover retreats. Lighter units, weaker in a straight fight.
 //   Myrclan        - swamp clans of beast-folk. Scavengers raise buildings by
 //                    hand, like the Crown. Bodies are big (more health) but
 //                    armour is light; every enemy soldier they kill pays
-//                    plunder gold (CONFIG.myr.plunder). Strong lines (Boar
-//                    Guards counter riders, the Minotaur cleaves), slow
-//                    overall: kiting and armour-piercing ranged fire hurt them.
+//                    plunder gold (CONFIG.myr.plunder). Boar Guards hold
+//                    against riders; Boar Riders Gore after a run-up and are
+//                    winded after; the Minotaur's slow heavy blow cleaves.
+//                    A charge that fails (raised shields, a held line)
+//                    leaves them open.
 
 import { CONFIG, type BuildingType, type ResearchId, type UnitType } from './config';
 
@@ -47,7 +58,7 @@ export interface Faction {
 export const FACTION: Record<FactionId, Faction> = {
   crown: {
     name: 'Ironvale Crown',
-    blurb: 'Builders raise every building by hand. Heavy, sturdy soldiers, siege that hits from afar.',
+    blurb: 'Holds the line. Builders raise every building by hand; heavily armoured Guards shield Archers, Clerics and siege that must be protected.',
     construction: 'raise',
     buildings: { hq: 'hq', farm: 'farm', lumbermill: 'lumbermill', barracks: 'barracks', tower: 'tower', altar: 'altar', smithy: 'smithy', chapel: 'chapel', workshop: 'workshop' },
     units: { worker: 'worker', melee: 'guard', ranged: 'archer', scout: 'outrider', cavalry: 'lancer', support: 'cleric', siege: 'mangonel' },
@@ -58,7 +69,7 @@ export const FACTION: Record<FactionId, Faction> = {
   },
   wild: {
     name: 'Thornwild',
-    blurb: 'Tenders plant buildings that grow on their own and never fell a tree. Cheaper, lighter units that regrow damage when left alone.',
+    blurb: 'Controls the rhythm. Tenders plant buildings and never fell a tree; lighter units slow pursuers, pull back, regrow out of combat and return.',
     construction: 'grow',
     buildings: { hq: 'heartwood', farm: 'grove', lumbermill: 'saplodge', barracks: 'den', tower: 'spire', altar: 'circle', smithy: 'barkweaver', chapel: 'moonwell', workshop: 'rootpit' },
     units: { worker: 'tender', melee: 'thornguard', ranged: 'slinger', scout: 'fox', cavalry: 'stagrider', support: 'mender', siege: 'rootcrusher' },
@@ -69,7 +80,7 @@ export const FACTION: Record<FactionId, Faction> = {
   },
   myr: {
     name: 'Myrclan',
-    blurb: 'Swamp clans of beast-folk. Scavengers raise mud-and-timber halls; big, hardy bodies with light armour, and plunder gold for every enemy soldier slain.',
+    blurb: 'Breaks the line. Swamp clans with big bodies and light armour: charging Boar Riders and heavy blows, plunder gold for every soldier slain.',
     construction: 'raise',
     buildings: { hq: 'clanhall', farm: 'burrow', lumbermill: 'timberyard', barracks: 'warcamp', tower: 'bonewatch', altar: 'shrine', smithy: 'scrapforge', chapel: 'brewhut', workshop: 'ogrepit' },
     units: { worker: 'scavenger', melee: 'boarguard', ranged: 'gnoll', scout: 'marshscout', cavalry: 'boarrider', support: 'toadshaman', siege: 'ogre' },

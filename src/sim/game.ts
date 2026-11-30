@@ -436,6 +436,8 @@ export class Game {
       mana: isHealer(type) ? CONFIG.cleric.mana : 0,
       prayerReady: 0,
       hurt: -1e9,
+      fought: -1e9,
+      momentum: 0,
       xp: 0,
       nxp: 0,
       ready: {},

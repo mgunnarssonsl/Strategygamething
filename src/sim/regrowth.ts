@@ -1,6 +1,9 @@
 // Thornwild regrowth: its units and buildings heal on their own once they
-// have gone a few seconds without being hurt. Counterplay: keep the pressure
-// on, or finish what you start. Applied once a second.
+// have gone a few seconds without being hurt (units: nor fighting). Units
+// regrow a flat amount plus a share of their health, so pulling a wounded
+// army back for half a minute matters; inside a fight it does nothing.
+// Counterplay: keep the pressure on, chase, or finish what you start.
+// Applied once a second.
 
 import { CONFIG, TICK_RATE } from './config';
 import { regenRate } from './factions';
@@ -16,9 +19,9 @@ export function updateRegrowth(game: Game): void {
     return p && p.faction === 'wild' && researched(game, owner, 'deeproots') ? CONFIG.wild.deepRootsFactor : 1;
   };
   for (const u of game.units()) {
-    if (u.hp >= u.maxHp || u.hurt > quiet || u.hidden) continue;
+    if (u.hp >= u.maxHp || u.hurt > quiet || u.fought > quiet || u.hidden) continue;
     const r = regenRate('unit', u.type);
-    if (r > 0) u.hp = Math.min(u.maxHp, u.hp + r * boost(u.owner));
+    if (r > 0) u.hp = Math.min(u.maxHp, u.hp + (r + CONFIG.wild.unitRegenShare * u.maxHp) * boost(u.owner));
   }
   for (const b of game.buildings()) {
     if (b.hp >= b.maxHp || b.hurt > quiet) continue;

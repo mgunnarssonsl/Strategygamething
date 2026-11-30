@@ -80,7 +80,7 @@ export const CONFIG = {
     },
     guard: {
       name: 'Guard',
-      hp: 420,
+      hp: 450,
       speed: 2.7,
       radius: 0.35,
       /** Vision radius in tiles. */
@@ -93,7 +93,7 @@ export const CONFIG = {
       /** Research that must be complete (a tier), or null. */
       tech: null as string | null,
       hotkey: 'Q',
-      armor: 2,
+      armor: 3,
       armorType: 'heavy' as ArmorType,
       /** Experience granted to the killer's nearby hero, and gold bounty to the killer. */
       xp: 35,
@@ -247,7 +247,7 @@ export const CONFIG = {
     },
     thornguard: {
       name: 'Thornguard',
-      hp: 340,
+      hp: 320,
       speed: 2.8,
       radius: 0.35,
       sight: 8,
@@ -271,7 +271,7 @@ export const CONFIG = {
       radius: 0.3,
       sight: 9,
       pop: 2,
-      cost: { gold: 90, wood: 45 },
+      cost: { gold: 95, wood: 50 },
       trainSeconds: 17,
       trainedAt: 'den',
       requires: 'saplodge',
@@ -626,7 +626,7 @@ export const CONFIG = {
     // Lean hyena-folk javelin thrower.
     gnoll: {
       name: 'Gnoll Hunter',
-      hp: 240,
+      hp: 220,
       speed: 3.0,
       radius: 0.3,
       sight: 9,
@@ -641,7 +641,7 @@ export const CONFIG = {
       armorType: 'light' as ArmorType,
       xp: 30,
       bounty: 0,
-      attack: { type: 'pierce' as AttackType, damage: 14, range: 5.5, cooldown: 1.6, windup: 0.45, acquire: 7, projectileSpeed: 13, minRange: 0, splash: 0 },
+      attack: { type: 'pierce' as AttackType, damage: 15, range: 5.5, cooldown: 1.6, windup: 0.45, acquire: 7, projectileSpeed: 13, minRange: 0, splash: 0 },
     },
     // A swift swamp lizard that scouts; it does not pick fights.
     marshscout: {
@@ -681,7 +681,7 @@ export const CONFIG = {
       armorType: 'medium' as ArmorType,
       xp: 50,
       bounty: 0,
-      attack: { type: 'normal' as AttackType, damage: 16, range: 0.5, cooldown: 1.4, windup: 0.35, acquire: 7, projectileSpeed: 0, minRange: 0, splash: 0 },
+      attack: { type: 'normal' as AttackType, damage: 18, range: 0.5, cooldown: 1.6, windup: 0.35, acquire: 7, projectileSpeed: 0, minRange: 0, splash: 0 },
     },
     // Heals nearby wounded allies with its brews.
     toadshaman: {
@@ -706,8 +706,8 @@ export const CONFIG = {
     // Heavy siege that hurls boulders: shorter reach than a Mangonel, but it can take a beating.
     ogre: {
       name: 'Boulder Ogre',
-      hp: 620,
-      speed: 2.0,
+      hp: 720,
+      speed: 1.9,
       radius: 0.45,
       sight: 8,
       pop: 3,
@@ -717,7 +717,7 @@ export const CONFIG = {
       requires: null,
       tech: 'warlodge' as string | null,
       hotkey: 'Q',
-      armor: 1,
+      armor: 0,
       armorType: 'medium' as ArmorType,
       xp: 55,
       bounty: 0,
@@ -741,7 +741,7 @@ export const CONFIG = {
       armorType: 'medium' as ArmorType,
       xp: 60,
       bounty: 0,
-      attack: { type: 'normal' as AttackType, damage: 30, range: 0.55, cooldown: 1.9, windup: 0.55, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 1.2 },
+      attack: { type: 'normal' as AttackType, damage: 36, range: 0.55, cooldown: 2.3, windup: 0.85, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 1.2 },
     },
     // Myrclan animal: overlapping plates; fights on its own and a Lizard Keeper can ride it.
     armoredlizard: {
@@ -1493,17 +1493,31 @@ export const CONFIG = {
     /** Minotaur cleave: other enemies struck around the target, and their share of the damage. */
     cleaveCap: 3,
     cleaveShare: 0.5,
+    /**
+     * Gore (Boar Rider): after a run-up of `runUp` tiles without striking, its next blow
+     * lands for `damage` times normal and dazes the target for `stun` seconds (half on
+     * heroes). The rider is then winded for `windedSeconds`: slower to move and strike
+     * and easier to hurt. Standing still bleeds the run-up away at `decay` tiles a second.
+     * A Gore into a raised shield (Shield Stance, a Brace facing it) staggers the rider
+     * for `blockedStun` seconds instead of its target.
+     */
+    gore: { units: ['boarrider'] as string[], runUp: 4, cap: 6, decay: 3, damage: 4, stun: 0.6, windedSeconds: 4.5, windedSpeed: 0.6, windedAttackSlow: 0.6, windedArmor: -2, blockedStun: 1.2 },
   },
 
   /** Thornwild faction mechanics (see sim/factions.ts). */
   wild: {
-    /** Health per second a unit regrows once it has not been hurt for regenDelay seconds. */
+    /** Health per second a unit regrows once it has neither been hurt nor fought for regenDelay seconds... */
     unitRegen: 1.0,
+    /** ...plus this share of its maximum health per second. */
+    unitRegenShare: 0.003,
+    /** Briar Slinger thorns slow what they hit (movement only) by this share for this long. */
+    briarSlow: 0.15,
+    briarSeconds: 1.5,
     /** The same for buildings (also while growing). */
     buildingRegen: 2,
-    regenDelay: 5,
+    regenDelay: 8,
     /** Deep Roots research multiplies regrowth by this. */
-    deepRootsFactor: 2,
+    deepRootsFactor: 1.5,
     /** Planted buildings take this much longer than their listed build time... */
     growFactor: 1.0,
     /** ...and Swift Growth shortens it by this share. */
@@ -2615,6 +2629,17 @@ export const CONFIG = {
     retreatOdds: 1.4,
     /** Once in a fight (an enemy within engagedRange tiles), it pulls out only at these odds. */
     hopelessOdds: 2.2,
+    /** Thornwild: troops below this share of health slip out of a fight to regrow... */
+    regrowPullback: 0.25,
+    /** ...and it holds its next attack (up to regrowWait seconds after the last wave came home)
+     *  until the army at home is back above regrowHold of its health. */
+    regrowHold: 0.8,
+    regrowWait: 45,
+    /** Myrclan: Boar Riders dive at archers, casters and healers this close. */
+    diveRange: 9,
+    /** Any faction: cavalry runs down fleeing enemies below this share of health, this close. */
+    pursueShare: 0.35,
+    pursueRange: 7,
     engagedRange: 5,
     /** A regrouping wave marches once this share of it has gathered (or after regroupSeconds). */
     regroupShare: 0.8,

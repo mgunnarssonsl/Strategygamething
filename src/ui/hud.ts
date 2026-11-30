@@ -93,7 +93,7 @@ export function unitStatus(game: Game, u: Unit): string {
   }
 }
 
-const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance' } as const;
+const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', briar: 'Briar thorns' } as const;
 
 interface ActionDef {
   id: Action;
@@ -147,7 +147,7 @@ const BUILD_TIPS: Record<BuildingType, string> = {
 const TRAIN_TIPS: Record<UnitType, string> = {
   tender: 'Tender: gathers gold and wood and plants buildings, which then grow on their own while the Tender goes back to work. Wood is harvested without felling the tree, but more slowly.',
   thornguard: 'Thornguard: cheap, armoured melee infantry. Regrows damage when out of combat. Beats Stag Riders and Lancers.',
-  slinger: 'Briar Slinger: ranged; flings thorns 6 tiles. Shreds lightly armoured units. Needs a Sap Lodge.',
+  slinger: 'Briar Slinger: ranged; flings thorns 6 tiles that briefly slow what they hit (not its attacks). Shreds lightly armoured units. Needs a Sap Lodge.',
   fox: 'Fox Scout: fast and sharp-eyed, cheap. It does not pick fights.',
   stagrider: 'Stag Rider: fast cavalry that runs down Slingers, Archers, healers and siege; loses to Thornguards and Guards.',
   mender: 'Mender: support. Heals the most wounded nearby ally on its own while it has mana.',
@@ -156,7 +156,7 @@ const TRAIN_TIPS: Record<UnitType, string> = {
   huntress: 'Huntress (hero): ranged. Thorn Rain hits an area, Snare slows, Owl Eyes scouts any spot.',
   speaker: 'Grove Speaker (hero): caster. Swarm burns groups and buildings, Wither makes a target take more damage, Regrowth heals.',
   worker: 'Laborer: gathers, builds.',
-  guard: 'Guard: sturdy melee soldier in heavy armor. Strong against Lancers and siege; slow to bring down buildings.',
+  guard: 'Guard: the Crown\'s line. Heavily armored melee soldier; holds a front for Archers and Clerics. Strong against Lancers and siege; slow to bring down buildings.',
   archer: 'Archer: fragile ranged soldier with pierce damage. Shreds lightly armored units (Archers, Clerics); weak against Lancers and buildings.',
   lancer: 'Lancer: fast cavalry in medium armor that shrugs off arrows. Runs down Archers, Clerics and Mangonels; loses to Guards.',
   cleric: 'Cleric: support. Automatically heals the most wounded nearby ally while it has mana. Its weak magic bolt burns heavy armor (Guards). Fragile.',
@@ -185,10 +185,10 @@ const TRAIN_TIPS: Record<UnitType, string> = {
   boarguard: 'Boar Guard: big, hardy spear infantry with a shield. Its spear bites deep into riders and beasts (+50%). Holds the line; slow, and light armor for its size.',
   gnoll: 'Gnoll Hunter: ranged; throws javelins 5.5 tiles. Shreds lightly armored units. Needs a Timber Yard.',
   marshscout: 'Marsh Scout: a fast, sharp-eyed swamp lizard. It does not pick fights.',
-  boarrider: 'Boar Rider (tier II): cavalry on a great boar. Runs down Gnolls, Archers, healers and siege; loses to spears.',
+  boarrider: 'Boar Rider (tier II): cavalry on a great boar. After a run-up its next blow is a Gore (heavy, dazes), then it is winded for a few seconds. A raised shield turns the Gore aside. Runs down Archers, healers and siege; loses to spears.',
   toadshaman: 'Toad Shaman (tier II): support. Heals the most wounded nearby ally on its own while it has mana.',
-  ogre: 'Boulder Ogre (tier II): siege. Hurls boulders 6.5 tiles that crush buildings and splash clumps; cannot hit within 1.5 tiles. Tougher than a Mangonel, shorter reach.',
-  minotaur: 'Minotaur (tier II): signature line-breaker. Its great axe cleaves up to 3 enemies around its target. Big and slow: ranged units can kite it.',
+  ogre: 'Boulder Ogre (tier II): siege. Hurls boulders 6.5 tiles that crush buildings and splash clumps; cannot hit within 1.5 tiles. Lots of health but no armor and very slow.',
+  minotaur: 'Minotaur (tier II): signature line-breaker. A slow, telegraphed axe blow that cleaves up to 3 enemies around its target. Big and slow: ranged units can kite it.',
   armoredlizard: 'Armored Lizard (tier II): a low, plated beast, very hard to hurt and slow. A Lizard Keeper can ride it as a Lizard Rider.',
   tusksentinel: '',
   lizardkeeper: '',
