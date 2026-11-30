@@ -537,7 +537,8 @@ export type GameEvent =
   | { type: 'mineDepleted'; player: number; x: number; y: number }
   | { type: 'treeFelled'; x: number; y: number }
   | { type: 'noDropoff'; player: number; x: number; y: number }
-  | { type: 'chop'; x: number; y: number }
+  | { type: 'chop'; x: number; y: number; id: number }
+  | { type: 'tend'; x: number; y: number; id: number }
   | { type: 'buildingComplete'; player: number; id: number; x: number; y: number }
   | { type: 'cantBuild'; player: number; reason: string; x: number; y: number }
   | { type: 'waveIncoming'; wave: number; of: number }

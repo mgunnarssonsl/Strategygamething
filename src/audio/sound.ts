@@ -47,6 +47,8 @@ const RECIPES: Record<Cue, Recipe> = {
   horn: R([{ f: 196, d: 0.45, type: 'sawtooth', gain: 0.12 }, { f: 294, t: 0.05, d: 0.4, type: 'sawtooth', gain: 0.08 }], [], 0.5),
 
   chop: R([{ f: 180, d: 0.06, type: 'triangle', gain: 0.25, to: 120 }], [{ d: 0.05, gain: 0.15, lp: 1200 }], 0.15),
+  // Tending a living tree: a soft rising chime and a leafy rustle, no impact.
+  tend: R([{ f: 520, d: 0.22, type: 'sine', gain: 0.07, to: 780 }], [{ d: 0.18, gain: 0.05, lp: 2600 }], 0.12),
   treeFall: R([{ f: 140, d: 0.5, type: 'sawtooth', gain: 0.06, to: 60 }], [{ d: 0.6, gain: 0.2, lp: 2500, hp: 300 }], 0.4),
   goldDrop: R([{ f: 1568, d: 0.08, gain: 0.12 }, { f: 2093, t: 0.06, d: 0.12, gain: 0.1 }], [], 0.18),
   woodDrop: R([{ f: 150, d: 0.08, type: 'triangle', gain: 0.25 }, { f: 120, t: 0.07, d: 0.08, type: 'triangle', gain: 0.2 }], [], 0.18),

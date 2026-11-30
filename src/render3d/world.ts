@@ -9,7 +9,7 @@ import { teamColor } from '../ui/view';
 import * as THREE from 'three';
 import type { ClientState } from '../input/client';
 import { CONFIG, isHeroType, secondsToTicks, type BuildingType, type MountedType } from '../sim/config';
-import { buildingFaction, unitRole } from '../sim/factions';
+import { buildingFaction, isWorker, unitRole } from '../sim/factions';
 import type { PlacementCheck } from '../sim/construction';
 import type { Game } from '../sim/game';
 import { hash2, valueNoise } from '../sim/rng';
@@ -732,6 +732,12 @@ export class World3D {
         const id = nav.entityAt[Math.floor(e.y) * nav.w + Math.floor(e.x)];
         if (id) this.shakes.set(id, now);
         this.burst(e.x, 0.9, e.y, 2, '#c8a070', 1.2, now);
+      } else if (e.type === 'tend') {
+        // A living tree gives up a strand of fibre: green-gold motes drift from the trunk to the
+        // Tender. No chips, no shake.
+        const u = this.game.unit(e.id);
+        this.burst(e.x, 1.1, e.y, 2, '#c8ff7a', 0.5, now);
+        if (u) this.burst(u.x + (e.x - u.x) * 0.5, 0.9, u.y + (e.y - u.y) * 0.5, 2, '#9cdc4c', 0.6, now);
       } else if (e.type === 'treeFelled') {
         this.burst(e.x, 0.8, e.y, 10, '#2e6b3a', 2.2, now);
       } else if (e.type === 'mineDepleted') {
@@ -1222,7 +1228,7 @@ export class World3D {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       if (m.geometry !== this.ringGeo && !m.geometry.userData.shared) m.geometry.dispose();
-      for (const mt of Array.isArray(m.material) ? m.material : [m.material]) if (!isSharedMaterial(mt) && !isKitMaterial(mt) && ![...this.discMats.values()].includes(mt as THREE.MeshBasicMaterial)) mt.dispose();
+      for (const mt of Array.isArray(m.material) ? m.material : [m.material]) if (!isSharedMaterial(mt) && !isKitMaterial(mt) && !mt.userData.keep && ![...this.discMats.values()].includes(mt as THREE.MeshBasicMaterial)) mt.dispose();
     });
   }
 
@@ -1331,6 +1337,7 @@ export class World3D {
       const team = teamColor(this.game, u.owner);
       v = makeUnit(u.type, team);
       measureTop(u.type, v.root);
+      if (isWorker(u.type)) addXray(v.root, team);
       if ('mixer' in v) measureStride(u.type, v as GltfUnitParts);
       v.root.userData.entityId = u.id;
       v.root.userData.unitType = u.type;
@@ -1384,8 +1391,10 @@ export class World3D {
       // Climbing onto (or down from) a beast: the rider's model moves onto the animal's saddle in
       // time with the mounting in the simulation, playing its climb (backwards to get down).
       const climb = this.climb(u, g, alpha, now);
+      // Thornwild Tenders tend living trees with their hands: no tool, no blows.
+      const tending = o?.type === 'gather' && o.res === 'wood' && o.phase === 'working' && !!g.actions.harvest;
       const braced = u.stance && !!g.actions.brace && !moving && !fighting;
-      const state = climb ? 'cast' : preparing && g.actions.cast ? 'cast' : braced ? 'brace' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (g.actions.work ? 'work' : 'attack') : 'idle';
+      const state = climb ? 'cast' : preparing && g.actions.cast ? 'cast' : braced ? 'brace' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (tending ? 'harvest' : g.actions.work ? 'work' : 'attack') : 'idle';
       // Feet stay planted: the walk plays as fast as the ground goes by under the model's stride.
       const stride = UNIT_STRIDE.get(u.type) || 3;
       const walkDur = g.actions.walk?.getClip().duration ?? 1;
@@ -1398,6 +1407,13 @@ export class World3D {
         g.body.rotation.x = 0;
       }
       const mode = o?.type === 'build' || o?.type === 'repair' ? 'hammer' : o?.type === 'gather' && o.res === 'gold' ? 'pick' : 'axe';
+      // A Tender carries no axe to the trees: the tool goes away on wood duty, the fibre shows while tending.
+      const handsOnly = !!g.actions.harvest && o?.type === 'gather' && o.res === 'wood';
+      g.toolRoot.visible = !handsOnly;
+      // Woodcutters at work deep in a forest stay readable: a faint silhouette shows through canopy.
+      const inWoods = o?.type === 'gather' && o.res === 'wood' && (o.phase === 'working' || o.phase === 'toNode');
+      for (const x of (g.root.userData.xray as THREE.Object3D[] | undefined) ?? []) x.visible = inWoods;
+      g.fiber.visible = tending;
       g.pickHead.visible = mode === 'pick';
       g.axeHead.visible = mode === 'axe';
       g.hammerHead.visible = mode === 'hammer';
@@ -1861,3 +1877,34 @@ function discTexture(): THREE.Texture {
 const CLIMB_DOWN_SECONDS = 0.9;
 /** Where the rider's feet sit on each mount, in the mounted model's units (scripts/models/myr.py). */
 const SEAT_HEIGHT: Partial<Record<MountedType, number>> = { lizardrider: 0.44 };
+
+const xrayMats = new Map<string, THREE.Material>();
+/**
+ * A see-through silhouette for a worker's skinned meshes: drawn only where something (a tree's
+ * canopy) stands in front of it, faint and in the team colour. Hidden until the worker goes to
+ * the trees (see syncUnit).
+ */
+function addXray(root: THREE.Object3D, team: string): void {
+  let m = xrayMats.get(team);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.45, depthWrite: false, depthFunc: THREE.GreaterDepth });
+    m.userData.keep = true; // shared by every worker of this colour
+    xrayMats.set(team, m);
+  }
+  const list: THREE.Object3D[] = [];
+  const skinned: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh);
+  });
+  for (const s of skinned) {
+    const x = new THREE.SkinnedMesh(s.geometry, m);
+    x.bind(s.skeleton, s.bindMatrix);
+    x.renderOrder = 5;
+    x.frustumCulled = false;
+    x.visible = false;
+    x.castShadow = false;
+    s.parent!.add(x);
+    list.push(x);
+  }
+  root.userData.xray = list;
+}

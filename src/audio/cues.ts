@@ -40,6 +40,7 @@ export const CUE_CATEGORY = {
   shimmer: 'combat',
   // economy and construction
   chop: 'economy',
+  tend: 'economy',
   treeFall: 'economy',
   goldDrop: 'economy',
   woodDrop: 'economy',
@@ -131,6 +132,9 @@ export function eventCues(events: GameEvent[], ctx: CueContext): CueHit[] {
         break;
       case 'chop':
         if (seen(e.x, e.y)) at('chop', e.x, e.y);
+        break;
+      case 'tend':
+        if (seen(e.x, e.y)) at('tend', e.x, e.y);
         break;
       case 'treeFelled':
         if (seen(e.x, e.y)) at('treeFall', e.x, e.y);

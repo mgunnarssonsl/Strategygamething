@@ -56,7 +56,7 @@ class Figure:
         'light': (0.56, 0.7, 0.42, 0.1, 0.026, 0.18, 0.0, 1.0),    # quick and crouched
     }
 
-    def animate(self, attack='slash', work=False, cast=False, mounted=False, reload=False, kneel=False, base=True, style='normal'):
+    def animate(self, attack='slash', work=False, cast=False, mounted=False, reload=False, kneel=False, base=True, style='normal', tend=False):
         stride, knee, swing, twist, lift, lean, roll, breath = self.STYLES[style]
         P = self.p
         moving = list(P.values())
@@ -242,6 +242,24 @@ class Figure:
                     r('forearm.L', f, dx=-0.6 * up)
                     r('chest', f, dx=-0.1 * up + 0.25 * down)
             clip('work', moving, 20, labour)
+        if tend:
+            # Thornwild harvesting, no blows: both palms rest on the living trunk, then one hand
+            # at a time draws a strand of wood fibre slowly back toward the body (two pulls a loop).
+            def tending():
+                seq = [(1, 0.0, 0.0), (8, 0.0, 0.0), (20, 1.0, 0.0), (26, 0.0, 0.0), (32, 0.0, 0.0), (44, 0.0, 1.0), (51, 0.0, 0.0)]
+                for f, pr, pl in seq:
+                    r('chest', f, dx=0.16 - 0.06 * (pr + pl), dz=0.08 * (pr - pl))
+                    r('spine', f, dx=0.06)
+                    r('head', f, dx=0.1 - 0.05 * (pr + pl))
+                    # Reach forward to the bark (upper arm raised), the pulling hand comes back.
+                    r('upperarm.R', f, dx=-1.25 + 0.75 * pr, dz=0.15)
+                    r('forearm.R', f, dx=-0.35 - 0.6 * pr)
+                    r('upperarm.L', f, dx=-1.25 + 0.75 * pl, dz=-0.15)
+                    r('forearm.L', f, dx=-0.35 - 0.6 * pl)
+                    r('hand.R', f, dx=0.3 * pr)
+                    r('hand.L', f, dx=0.3 * pl)
+                    bob(f, -0.008 * (pr + pl))
+            clip('harvest', moving, 51, tending)
         if cast:
             def spell():
                 for f, k in ((1, 0.0), (10, 1.0), (22, 1.0), (30, 0.0)):

@@ -290,7 +290,10 @@ function isPartGroup(o: THREE.Object3D): boolean {
 
 export interface GltfUnitParts extends UnitParts {
   mixer: THREE.AnimationMixer;
-  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace', THREE.AnimationAction>>;
+  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest', THREE.AnimationAction>>;
+  /** The whole tool (hidden while a Tender tends a tree) and the drawn fibre strand. */
+  toolRoot: THREE.Object3D;
+  fiber: THREE.Object3D;
   current?: THREE.AnimationAction;
   /** When the last blow landed (seconds), to play the follow-through. */
   struckAt: number;
@@ -333,6 +336,8 @@ export function makeGltfUnit(type: UnitType, team: string): GltfUnitParts {
     legL: none(),
     legR: none(),
     tool: none(),
+    toolRoot: find('tool') ?? none(),
+    fiber: find('fiber') ?? none(),
     pickHead: find('pick') ?? none(),
     axeHead: find('axe') ?? none(),
     hammerHead: find('hammer') ?? none(),
@@ -354,7 +359,7 @@ const BLEND = 0.14;
 
 export function poseGltfUnit(
   v: GltfUnitParts,
-  state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace',
+  state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest',
   now: number,
   swing: number | null,
   walkRate: number,

@@ -288,7 +288,8 @@ export function updateGatherer(game: Game, u: Unit, o: GatherOrder): void {
       u.carry.amount += take;
       // Thornwild Tenders coax wood from a living tree: it is never used up.
       if (!sustainsTrees(u)) node.amount -= take;
-      game.emit({ type: 'chop', x: node.x, y: node.y });
+      // Tenders draw wood from a living tree: a different event, so nothing shows a blow.
+      game.emit({ type: sustainsTrees(u) ? 'tend' : 'chop', x: node.x, y: node.y, id: u.id });
       if (node.amount <= 0) {
         game.emit({ type: 'treeFelled', x: node.x, y: node.y });
         game.removeEntity(node.id);

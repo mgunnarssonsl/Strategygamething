@@ -48,8 +48,9 @@ def tool(F, haft='#9a6838', living=False):
         box('hammerHead', (0.17, 0.08, 0.08), mat('metal', '#767c86'), hm, at=top, bevel=0.015, sub=1)
 
 
-def carry(F, logs_color=('#8a5a32', '#a26e3c')):
-    """A pack frame with a gold sack ('sack') and three logs ('log0'-'log2')."""
+def carry(F, logs_color=('#8a5a32', '#a26e3c'), withies=False):
+    """A pack frame with a gold sack ('sack') and three logs ('log0'-'log2'). With `withies`,
+    each load is a bound bundle of living, leafy withies instead of cut logs (Thornwild)."""
     ch = F['chest']
     box('packFrame', (0.2, 0.03, 0.3), mat('matte', LEATHER_D), ch, at=(0, 0.14, 0.62), bevel=0.01)
     sk = pivot('sack', ch, (0, 0.18, 0.62))
@@ -59,6 +60,15 @@ def carry(F, logs_color=('#8a5a32', '#a26e3c')):
         lump(f'nugget{i}', 0.03, mat('gold', '#ffd34a'), sk, at=(-0.05 + i * 0.025, 0.18 + (i % 2) * 0.03, 0.76 + (i % 2) * 0.01), seed=60 + i, rough=0.2, sub=0)
     for i in range(3):
         lg = pivot(f'log{i}', ch, (0, 0.2, 0.56 + i * 0.08))
+        if withies:
+            z = 0.52 + i * 0.09
+            for k in range(5):
+                a = k * 1.25
+                curve_tube(f'withy{i}{k}', [(-0.2, 0.2 + math.cos(a) * 0.02, z + math.sin(a) * 0.02), (0.0, 0.205 + math.cos(a) * 0.018, z + 0.01 + math.sin(a) * 0.018), (0.2, 0.2 + math.cos(a) * 0.02, z + math.sin(a) * 0.02 + 0.02)], 0.009, mat('matte', '#a8834a' if k % 2 else '#8a6a3a'), lg, segs=4)
+            torus(f'withyTie{i}', 0.032, 0.008, mat('matte', '#5a8a2a'), lg, at=(0.0, 0.205, z + 0.01), rot=(0, math.pi / 2, 0), segs=10, rsegs=3)
+            for k in range(3):
+                leaf(f'withyLeaf{i}{k}', lg, (0.12 + k * 0.035, 0.2, z + 0.03), 0.03, 0.055, WD.LEAVES[(i + k) % 3], rot=(0.5, 0, 1.2 + k))
+            continue
         tube(f'logBody{i}', 0.045, 0.045, 0.38, mat('matte', logs_color[i % 2]), lg, at=(-0.19, 0.2, 0.56 + i * 0.075), rot=(0, math.pi / 2, 0), segs=10)
         for sx in (-1, 1):
             lathe(f'logEnd{i}{sx}', [(0.0, 0.0), (0.04, 0.0), (0.0, 0.004)], mat('matte', '#e0c08a'), lg, at=(sx * 0.19, 0.2, 0.56 + i * 0.075), rot=(0, sx * math.pi / 2, 0), segs=10)
@@ -158,6 +168,14 @@ def tender():
     WD.leaf_mantle(F, 0.9)
     SY.leaf_cloak(F, length=0.34, flare=0.1, rows=3, seed=31)
     tool(F, haft='#8a5a2c', living=True)
-    carry(F, logs_color=('#7a5a32', '#8a6a3c'))
-    F.animate(attack='slash', work=True)
+    carry(F, withies=True)
+    # A glowing strand of drawn-out wood fibre between the palms and the tree (shown only while
+    # harvesting; the game toggles node 'fiber').
+    hx, hy, hz = hand_at(F, 'L')
+    fb = pivot('fiber', F['hand.L'], (hx, hy, hz))
+    curve_tube('fiberStrand', [(hx, hy, hz), (hx - 0.03, hy - 0.12, hz + 0.02), (hx - 0.05, hy - 0.25, hz + 0.0)], 0.006, mat('glow', '#c8ff7a'), fb, taper=[0.6, 1.0, 0.4], segs=4)
+    for k in range(3):
+        sphere(f'mote{k}', 0.012, mat('glow', '#e8ffa0'), fb, at=(hx - 0.02 * k, hy - 0.08 * (k + 1), hz + 0.02 * (k % 2)), segs=6, rings=4)
+    F.p['fiber'] = fb
+    F.animate(attack='slash', work=True, tend=True)
     return F
