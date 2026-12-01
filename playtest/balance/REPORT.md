@@ -1,7 +1,8 @@
 # Balance report
 
-Status: **work in progress.** The faction-identity task is not complete; see
-"Combat identities" for what is and is not supported by evidence.
+Status: **work in progress.** The faction-identity task is not complete: Myrclan's burst identity
+is weak, shields do not measurably counter the charge, and Briar thorns do not deliver control.
+See section 6 for what the evidence does and does not support.
 
 All numbers come from the tools in this folder (see README.md) and the committed results:
 
@@ -9,6 +10,7 @@ All numbers come from the tools in this folder (see README.md) and the committed
 |---|---|---|
 | `results/base-533e318/` | `533e318` | identity pass + own-half expansion fix (the starting point here) |
 | `results/ai-096d24b/` | `096d24b` | + AI economy fixes (staffing, gold-capped expansion); no unit or faction numbers changed |
+| `results/bg16-75eef8d/` | `75eef8d` | + Boar Guard damage 14 -> 16 (only Myrclan matchups rerun; Crown vs Thornwild has no Boar Guards and is deterministic, so its `ai-096d24b` results stand) |
 
 Settings for both tournaments: all three matchups; maps Twin Vales, Rivercross, Highland Crown;
 AI styles balanced, raider, expander, warden; seeds 3, 4, 5; every game played twice with the
@@ -27,6 +29,8 @@ Share = first-named faction's share of decided games, with 95% interval.
 | Crown vs Thornwild | ai | 72 | 37-35-0 | 51% (40-63) | 11-13 | 15-9 | 11-13 | 17-19 / 20-16 |
 | Thornwild vs Myrclan | base | 72 | 37-34-1 | 52% (41-63) | 2-22 | 17-7 | 18-5-1 | 18-18 / 19-16-1 |
 | Thornwild vs Myrclan | ai | 72 | 40-32-0 | 56% (44-66) | 15-9 | 9-15 | 16-8 | 19-17 / 21-15 |
+| Crown vs Myrclan | bg16 | 72 | 44-28-0 | 61% (50-72) | 15-9 | 15-9 | 14-10 | 21-15 / 23-13 |
+| Thornwild vs Myrclan | bg16 | 72 | 33-37-2 | 47% (36-59) | 12-10-2 | 7-17 | 14-10 | 15-20-1 / 18-17-1 |
 
 Game lengths (ai run, median 15.2-15.4 min): Crown beats Myrclan 19-1 in games under 14 minutes
 and 27-17 between 14 and 20; few games reach 20 minutes (16 of 216), so long-game results are
@@ -37,8 +41,10 @@ What this supports:
 - The extreme map split (Thornwild 2-22 on Vales against Myrclan, Crown 3-21 on Highland against
   Thornwild) was mostly the AI's economy, not the factions: with the same unit numbers and only
   AI economy fixes, every map in those two matchups is now within its 95% interval of even.
-- Myrclan is the weakest faction in AI play (30% against Crown, 44% against Thornwild), and it
-  loses the short games against Crown almost without exception.
+- In the ai run Myrclan was the weakest faction (30% against Crown, 44% against Thornwild) and lost
+  the short games against Crown almost without exception (1-19 under 14 minutes). The scenarios
+  traced this to the Boar Guard (section 6); after the change Myrclan wins 39% against Crown
+  (6-20 under 14 minutes, still poor) and 53% against Thornwild.
 - No clear starting-seat effect: the seat splits overlap widely.
 
 ## 2. Worker allocation (point 2)
@@ -101,24 +107,32 @@ indicated by this evidence; map layouts are unchanged.
 
 ## 6. Combat identities
 
-Controlled scenarios: `results/ai-096d24b/scenarios.md` (6 seeds each, sides mirrored where it
-matters, ablations where a mechanic is claimed to cause an effect).
+Controlled scenarios for the current commit: `results/bg16-75eef8d/scenarios.md` (6 seeds each,
+sides mirrored where it matters, ablations where a mechanic is claimed to cause an effect;
+`results/ai-096d24b/scenarios.md` is the same suite before the Boar Guard change).
 
-| identity requirement | status | evidence |
+Balance change made in this round, and why:
+
+| unit | before | after | evidence |
+|---|---|---|---|
+| Boar Guard | damage 14 | damage 16 | It was a strictly weaker Guard: about 14% less effective health for the same damage per second and a higher price, so equal-cost Guard lines won 12/12 (keeping 23% of their value) and Crown won 19 of 20 short AI games against Myrclan. After: equal-cost lines end in near mutual destruction (Crown 4/12, 4% vs 7% left); the Guard is still the sturdier unit. Tried first and reverted: a one-blow "Tusk Rush" opener for Boar Guards (no measurable effect). |
+
+| identity requirement | status | evidence (current commit) |
 |---|---|---|
-| Crown: strong frontline infantry with good armor | implemented, **overtuned** | Guard line beats equal-cost Boar Guard and Thornguard lines 12/12, keeping 23-52% of its value; Crown wins most equal-investment army fights against both factions at either wood price |
-| Crown: rewards protecting ranged units | implemented | 3 Boar Riders kill all 4 exposed Archers; with 3 Guards in front, 4/4 Archers survive and the riders die |
-| Crown: vulnerable to flanking / exposed support | partly | exposed Archers die; but Crown also wins nearly everything head-on, so flanking is rarely needed to beat it |
-| Crown: reliable sustained damage, less explosive | implemented | even damage profile (19% of 30 s damage in the first 6 s; even = 20%) |
-| Myrclan: violent attacks, short bursts | **weak** | Myrclan army front-loads only slightly (22%; 19% with Gore switched off); its frontline loses head-on to Crown 12/12 |
-| Myrclan: committed attacks with punishable recovery | implemented | counterattacking riders while winded leaves them 27-29% of their value, against 37% if the counter waits out the window (16 s horizon) |
-| Myrclan: raised shields counter the charge | **no measurable effect** | braced vs unbraced Sentinels: rider value left 61% vs 56% when holding, 27% vs 29% when countering |
-| Myrclan: playable after a failed attack; not glass cannons | not shown | AI matches: Myrclan loses 19 of 20 short games to Crown |
-| Thornwild: regeneration rewards disengaging and returning | implemented | disengaging and returning against Myrclan: 4/6 wins with regrowth, 2/6 without |
-| Thornwild: punished before it recovers | implemented | chased withdrawal: 0/6 wins against both enemies |
-| Thornwild: regeneration does not trivialise active combat | implemented | regrowth waits 8 s after being hurt or attacking (unit tests) |
-| Thornwild: control (slows/roots) enabling retreat and positioning | **not delivered by Briar thorns** | kiting Slingers keep 22% of their value without thorns, 25% with; even a 45% slow only gives 27%; Rootbind, Bark Shield and hero roots exist but are untested here |
-| Thornwild: lower immediate durability than Crown | implemented | loses head-on to Crown in every composition |
+| Crown: strong, armored frontline | implemented | Guard line beats equal-cost Thornguards 12/12 and trades evenly with Boar Guards (Crown 4/12, both nearly wiped out) |
+| Crown: rewards protecting ranged units | implemented | 3 Boar Riders kill all 4 exposed Archers; with 3 Guards in front all 4 survive and the riders die |
+| Crown: reliable sustained damage, less explosive | implemented | even damage profile: 19% of 30 s damage in the first 6 s (even = 20%) |
+| Crown: vulnerable to flanking, exposed support, repositioning | partly | exposed Archers die; flanking itself is not measured, and Crown still wins most equal-cost head-on fights (all against Thornwild; against Myrclan the ranged and melee mixes, but not cavalry or elite) |
+| Myrclan: violent attacks, short decisive bursts | **weak** | army front-loads only slightly: 21% in the first 6 s (19% with Gore off), though it now has the highest sustained damage (106/s vs Crown 100); Myrclan still loses most short AI games to Crown (6-20) |
+| Myrclan: committed attacks with punishable recovery | implemented | countering riders while winded leaves them 27-29% of their value, against 37% if the counter waits out the window, 56-61% if the Crown only holds (16 s horizon) |
+| Myrclan: shields as readable counterplay to the charge | **no measurable effect** | braced vs unbraced Sentinels change rider losses by 2-5 points |
+| Myrclan: roles kept (Boar Guard frontline and cavalry counter, fragile Gnolls, slow unarmored Ogres) | implemented | unit stats; Myrclan wins all equal-cost cavalry fights against Crown (5-6/6) |
+| Myrclan: playable after a failed attack | not shown | needs human play; the AI does not choose when to commit |
+| Thornwild: regeneration rewards disengaging and returning | implemented, small | disengage-and-return: against Myrclan 2/6 wins with regrowth vs 1/6 without (9% vs 0% value left); against Crown 1/6 vs 0/6 |
+| Thornwild: punished before it recovers | implemented | chased withdrawal: 0/6 against both |
+| Thornwild: regeneration does not trivialize active combat | implemented | regrowth waits 8 s after being hurt or attacking (unit tests) |
+| Thornwild: control enabling retreats and positioning | **not delivered by Briar thorns** | kiting Slingers keep 22% of their value without thorns, 25% with (36% vs 39% against Boar Guards); even a 45% slow only reaches 27%. Rootbind, Bark Shield and hero roots exist but are not yet measured |
+| Thornwild: lower immediate durability, less explosive | implemented, possibly too far | loses nearly every equal-cost head-on fight against both factions at either wood price; it wins AI matches through economy and army size, not fights |
 
 ## 7. Limitations
 
