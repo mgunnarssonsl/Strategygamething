@@ -242,3 +242,35 @@ describe('computer expansions', () => {
     }
   }, 120_000);
 });
+
+describe('computer mine staffing', () => {
+  const play = (map: string, f: 'crown' | 'wild', minutes: number) => {
+    const g = Game.create(3, map, [f, 'crown']);
+    const ais = [0, 1].map((p) => new ComputerPlayer(p, 'hard'));
+    for (let t = 0; t < secondsToTicks(minutes * 60); t++) {
+      g.step();
+      for (const a of ais) a.update(g);
+    }
+    const s = g.state.starts[0];
+    const near = (r: { x: number; y: number }) => Math.hypot(r.x - s.x, r.y - s.y);
+    const miners = (id: number) => g.units().filter((u) => u.owner === 0 && u.order?.type === 'gather' && u.order.nodeId === id).length;
+    return { g, near, miners };
+  };
+
+  // Every mine by a Keep counts towards the Laborers it wants, whatever its faction needs in
+  // wood: Thornwild used to leave Twin Vales' small second mine untouched until minute 7.
+  it('Thornwild works the small mine beside its base on Twin Vales early', () => {
+    const { g, near } = play('vales', 'wild', 4);
+    const small = g.resources().filter((r) => r.type === 'goldmine' && near(r) > 8 && near(r) < 13)[0];
+    expect(!small || small.amount < CONFIG.mineKinds.tiny.gold).toBe(true);
+  }, 60_000);
+
+  // Woodcutters move to open places at home mines while wood is in hand: a new Keep's mine used
+  // to sit half-empty beside a stockpile of unspent wood.
+  it('a new Keep on a small mine gets a full crew of miners (Rivercross)', () => {
+    const { g, near, miners } = play('river', 'crown', 7.5);
+    const pocket = g.resources().filter((r) => r.type === 'goldmine' && near(r) > 12 && near(r) < 18)[0];
+    expect(pocket).toBeDefined();
+    expect(miners(pocket.id)).toBeGreaterThanOrEqual(4);
+  }, 60_000);
+});

@@ -169,12 +169,19 @@ describe('elite units online', () => {
       // Whether a veteran emerges before the match ends depends on how the fight goes, which
       // balance changes move around. This test is about lockstep coverage, so from minute 4
       // every soldier on both machines is seasoned enough to specialize: the same change at
-      // the same simulation tick on both, so they stay identical. (Mounting still depends on the
-      // match lasting until a rider has an animal.)
+      // the same simulation tick on both, so they stay identical.
       const g = p.game!;
       const step = g.step.bind(g);
       g.step = () => {
         if (g.state.tick >= 20 * 240 && g.state.tick % 200 === 0) for (const u of g.units()) if (u.type !== 'worker' && u.type !== 'tender' && !u.hero) u.xp = Math.max(u.xp, CONFIG.veterancy.eligibleXp);
+        // And a rider with an unmounted animal for each side at minute 5, so mounting comes up
+        // however long the match runs (added at the same tick on both machines).
+        if (g.state.tick === 20 * 300)
+          for (const [p, rider, animal] of [[0, 'bearwarden', 'warbear'], [1, 'wolfkeeper', 'naturewolf']] as const) {
+            const s = g.state.starts[p];
+            g.addUnit(rider, p, s.x + 0.5, s.y + 3.5);
+            g.addUnit(animal, p, s.x + 2.5, s.y + 3.5);
+          }
         step();
       };
     }

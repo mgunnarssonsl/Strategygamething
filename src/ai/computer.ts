@@ -125,6 +125,8 @@ export class ComputerPlayer {
   private lastRaid = -1e9;
   private lastDive = -1e9;
   private lastPursue = -1e9;
+  /** Tick its current posture began. */
+  private postureSince = 0;
   /** When its last wave came home (Thornwild waits for the army to regrow before the next). */
   private waveEnded = -1e9;
   private lastFocus = -1e9;
@@ -283,6 +285,7 @@ export class ComputerPlayer {
     else if (seconds >= 480) next = 'steady';
     if (next === this.posture) return;
     this.posture = next;
+    this.postureSince = game.state.tick;
     if (next === 'threatened') this.note(game, barracks >= 2 && this.earlySoldiers.size < CONFIG.ai.earlyPressureSoldiers ? 'Scouted two Barracks: expecting an early attack, so it holds the army home and adds a tower.' : 'Saw enemy soldiers on its side of the map early: expecting pressure, so it holds the army home, adds a tower and delays expanding.');
     else if (next === 'greedy') this.note(game, `Scouted ${towers} enemy towers: a defensive opponent, so it expands and fortifies sooner.`);
     else this.note(game, 'No longer worried about an early attack.');
@@ -330,7 +333,10 @@ export class ComputerPlayer {
       committed.wood += hall.cost.wood;
     }
 
-    this.economy(game, workers, keeps, reserve);
+    // Saving for an expansion it wants: extra Laborers wait for the Keep, not the other way round.
+    const workerReserve = { ...reserve };
+    if (role !== 'hq' && this.wantsExpansion(game, buildings) && this.expansionMine(game, buildings)) workerReserve.gold += hall.cost.gold;
+    this.economy(game, workers, keeps, workerReserve);
     if (plan) this.build(game, plan, workers, buildings, keeps, committed);
     this.resumeAbandoned(game, workers, buildings);
     this.repairDamage(game, workers, buildings, repairReserve);
@@ -382,10 +388,10 @@ export class ComputerPlayer {
     const queued = keeps.reduce((n, k) => n + k.queue.filter((q) => !!q.unit && isWorker(q.unit)).length, 0);
     // Enough to fill every mine beside a Keep plus a modest wood crew (wood is
     // needed far less than gold), capped by the difficulty's target per Keep.
-    const goldSlots = keeps.reduce((n, k) => {
-      const m = this.minesNear(game, k)[0];
-      return n + (m ? this.mineCrew(m) : 0);
-    }, 0);
+    // Every mine beside a Keep counts, not just the nearest: a second small mine by the base
+    // (Twin Vales) was otherwise worked only by whoever happened to be spare.
+    const homeMineList = [...new Map(keeps.flatMap((k) => this.minesNear(game, k)).map((m) => [m.id, m])).values()];
+    const goldSlots = homeMineList.reduce((n, m) => n + this.mineCrew(m), 0);
     const woodCrew = me.wood > CONFIG.ai.woodSurplus ? 2 : 5;
     const wanted = Math.min(goldSlots + woodCrew, this.profile.workerTarget * Math.max(1, keeps.length));
     // After heavy losses, Laborers come before everything else: an economy
@@ -436,7 +442,19 @@ export class ComputerPlayer {
       if (list.length > cap) toWood.push(...list.slice(cap).filter((w) => !w.hidden && w.carry.amount === 0));
     }
     const idle = workers.filter((w) => w.order === null && w.id !== this.scoutWorker && !this.evacuated.has(w.id));
-    for (const w of [...idle, ...stray]) {
+    // Gold first: while it has wood in hand, empty-handed woodcutters fill any open place at a
+    // home mine (they were never moved back, so a new Keep's mine sat half-empty beside a pile
+    // of unspent wood).
+    const openSlots = [...homeMines].reduce((n, id) => {
+      const m = game.resource(id);
+      return n + (m ? Math.max(0, this.mineCrew(m) - (onMine.get(id)?.length ?? 0)) : 0);
+    }, 0);
+    const spareCutters =
+      me.wood >= CONFIG.ai.woodKeptForGold
+        ? workers.filter((w) => w.order?.type === 'gather' && w.order.res === 'wood' && w.carry.amount === 0 && !w.hidden && !stray.includes(w) && w.id !== this.scoutWorker)
+        : [];
+    const recalled = spareCutters.slice(0, Math.max(0, openSlots - idle.length - stray.length));
+    for (const w of [...idle, ...stray, ...recalled]) {
       let target: ResourceNode | undefined;
       for (const k of keeps) {
         for (const m of this.minesNear(game, k)) {
@@ -508,10 +526,21 @@ export class ComputerPlayer {
     const me = game.player(P);
     const homeMineLow = this.homeMineLow(game, buildings);
     if (homeMineLow) return true;
-    if (this.posture === 'threatened') return false;
+    // Gold-capped: every mine by its Keeps has a full crew, so more gold needs a new mine. (It
+    // used to read a wood stockpile as the sign, which never fires for a faction that spends
+    // its wood.)
+    // Not while a Keep it has is badly hurt: then the gold is kept for a rebuild.
+    const keepHurt = keeps.some((k) => k.progress >= 1 && k.hp < k.maxHp * 0.6);
+    const capped = seconds > CONFIG.ai.cappedExpandSeconds && !keepHurt && this.goldCapped(game, keeps);
+    const army = game.units().filter((u) => u.owner === P && !isWorker(u.type) && !isScout(u.type)).length;
+    // Expecting an attack, it holds back for a while; then, if its economy has stopped growing
+    // and it has an army at home to cover a new Keep, it expands anyway (both sides scouting two
+    // Barracks used to freeze both economies until minute 8).
+    const heldLong = game.state.tick - this.postureSince >= secondsToTicks(CONFIG.ai.threatHoldSeconds);
+    if (this.posture === 'threatened' && !(capped && heldLong && army >= CONFIG.ai.safeExpandArmy)) return false;
     // A third Keep only once the second is running, and well after the first expansion.
     if (keeps.length >= 2 && (keeps.some((k) => k.progress < 1) || seconds < this.profile.expandSeconds + 240)) return false;
-    const starved = me.wood > CONFIG.ai.woodSurplus && seconds > 180;
+    const starved = (me.wood > CONFIG.ai.woodSurplus && seconds > 180) || capped;
     const greedy = this.posture === 'greedy' && seconds > 240;
     // The better economic call: take the next mine as soon as it is safe.
     const safe =
@@ -521,6 +550,15 @@ export class ComputerPlayer {
       this.threatSince < 0 &&
       game.units().filter((u) => u.owner === P && !isWorker(u.type) && !isScout(u.type)).length >= CONFIG.ai.safeExpandArmy;
     return seconds >= this.profile.expandSeconds || starved || greedy || safe;
+  }
+
+  /** Every mine beside its Keeps already has its full crew of miners. */
+  private goldCapped(game: Game, keeps: Building[]): boolean {
+    const mines = [...new Map(keeps.flatMap((k) => this.minesNear(game, k)).map((m) => [m.id, m])).values()];
+    if (!mines.length) return true;
+    const on = new Map<number, number>();
+    for (const u of game.units()) if (u.owner === this.player && u.order?.type === 'gather' && u.order.res === 'gold') on.set(u.order.nodeId, (on.get(u.order.nodeId) ?? 0) + 1);
+    return mines.every((m) => (on.get(m.id) ?? 0) >= this.mineCrew(m));
   }
 
   /** The next building it wants, by role. */
@@ -559,16 +597,24 @@ export class ComputerPlayer {
       if (count('workshop') === 0 && this.profile.mix.mangonel > 0) return 'workshop';
     }
     const me = game.player(P);
-    if (count('barracks') < this.profile.maxBarracks && workers.length >= this.profile.extraBarracksAtWorkers && me.gold >= 300) return 'barracks';
+    // An expansion it wants (and has a site for) comes before an extra Barracks.
     if (this.wantsExpansion(game, buildings) && this.expansionMine(game, buildings)) return 'hq';
+    if (count('barracks') < this.profile.maxBarracks && workers.length >= this.profile.extraBarracksAtWorkers && me.gold >= 300) return 'barracks';
     return null;
   }
 
+  /**
+   * The gold left in reach is running out: the mines beside all its Keeps hold less than
+   * CONFIG.ai.lowGoldReserve together. (It used to look only at the first Keep's nearest mine,
+   * so a second Keep on a small mine ran dry while the next expansion waited for its timer.)
+   */
   private homeMineLow(game: Game, buildings: Building[]): boolean {
-    const k = buildings.find((b) => isRole(b.type, 'hq'));
-    if (!k) return false;
-    const m = this.minesNear(game, k)[0];
-    return !m || m.amount < 1500;
+    const keeps = buildings.filter((b) => isRole(b.type, 'hq') && b.progress >= 1);
+    if (!keeps.length) return false;
+    const mines = new Map(keeps.flatMap((k) => this.minesNear(game, k)).map((m) => [m.id, m]));
+    let left = 0;
+    for (const m of mines.values()) left += m.amount;
+    return left < CONFIG.ai.lowGoldReserve;
   }
 
   /** Enemy forces it knows of near a spot: in view now, or seen there recently. */
