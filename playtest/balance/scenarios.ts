@@ -186,19 +186,21 @@ function recovery(braced: boolean, counterAt: 'winded' | 'late' | 'none', seed: 
   g.issue({ type: 'attackMove', player: 0, units: ids(riders), x: 44, y: 14 });
   let gores = 0;
   run(g, 20 * 20, () => (gores += g.drainEvents().filter((e) => e.type === 'gore').length) > 0);
-  // Myrclan stays committed (keeps fighting); the Crown counters now or after the window.
-  if (counterAt === 'late') run(g, 20 * (CONFIG.myr.gore.windedSeconds + 0.5));
+  // Myrclan stays committed (keeps fighting); the Crown counters at once, while the riders are
+  // winded, or once the window has passed. Everything is measured 16 s after the first Gore.
   const crown = [...sent, ...arch, ...lanc];
+  const delay = counterAt === 'late' ? CONFIG.myr.gore.windedSeconds + 0.5 : 0;
+  run(g, 20 * delay);
   if (counterAt !== 'none') {
     for (const s of sent) s.stance = false;
     g.issue({ type: 'attackMove', player: 1, units: ids(alive(g, crown)), x: 10, y: 14 });
   }
-  run(g, 20 * 12);
+  run(g, 20 * (16 - delay));
   return { riders: left(g, riders), crown: left(g, crown) };
 }
 if (want('recovery')) {
   say('## Myrclan: committed charge and punishable recovery\n');
-  say('4 Boar Riders charge 3 Sentinels backed by 3 Archers; 12 s after the Crown starts its counterattack. Value left = share of own cost.\n');
+  say('4 Boar Riders charge 3 Sentinels backed by 3 Archers and keep fighting; measured 16 s after the first Gore. The Crown (with 2 Lancers) counterattacks at once or after the winded window. Value left = share of own cost.\n');
   say('| Sentinels | Crown counterattack | rider value left | Crown value left |');
   say('|---|---|---|---|');
   for (const braced of [false, true])
@@ -257,20 +259,20 @@ if (want('rhythm')) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Thornwild control: 3 Slingers retreat (kite) from 3 chasing melee units; thorns on or off.
+// Thornwild control: 3 Slingers kite 3 chasing melee units on a long field: they stand and shoot,
+// and step 3 tiles back whenever a chaser gets within 3.5 tiles. Thorns on or off.
 function kite(enemy: UnitType, briarOn: boolean, seed: number) {
   return withConfig([[CONFIG.wild, 'briarSlow', briarOn ? CONFIG.wild.briarSlow : 0]], () => {
-    const g = arena('wild', enemy === 'guard' ? 'crown' : 'myr', 80, 30);
+    const g = arena('wild', enemy === 'guard' ? 'crown' : 'myr', 200, 30);
     const s = place(g, 0, Array(3).fill('slinger'), 20, 13, 1, seed);
-    const m = place(g, 1, Array(3).fill(enemy), 27, 13, 1, seed);
-    // The Slingers alternate: shoot while the chasers close, step back when they get near.
-    g.issue({ type: 'attackMove', player: 1, units: ids(m), x: 2, y: 14 });
-    for (let t = 0; t < 20 * 30; t++) {
-      if (t % 10 === 0)
+    const m = place(g, 1, Array(3).fill(enemy), 13, 13, 1, seed);
+    g.issue({ type: 'attackMove', player: 1, units: ids(m), x: 198, y: 14 });
+    for (let t = 0; t < 20 * 40; t++) {
+      if (t % 5 === 0)
         for (const u of alive(g, s)) {
-          const near = alive(g, m).some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 2.5);
-          if (near) g.issue({ type: 'move', player: 0, units: [u.id], x: Math.max(1, u.x - 4), y: u.y });
-          else if (u.order?.type !== 'attackMove') g.issue({ type: 'attackMove', player: 0, units: [u.id], x: 60, y: 14 });
+          const near = alive(g, m).some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 3.5);
+          if (near && u.order?.type !== 'move') g.issue({ type: 'move', player: 0, units: [u.id], x: Math.min(198, u.x + 3), y: u.y });
+          else if (!near && u.order?.type !== 'hold' && (u.order?.type !== 'move' || u.move?.state !== 'moving')) g.issue({ type: 'hold', player: 0, units: [u.id] });
         }
       g.step();
     }
@@ -279,7 +281,7 @@ function kite(enemy: UnitType, briarOn: boolean, seed: number) {
 }
 if (want('kite')) {
   say('## Thornwild control: Briar Slingers kiting melee\n');
-  say('3 Slingers step back when a chaser gets within 2.5 tiles, shoot otherwise; 30 s. Thorns on and off.\n');
+  say('3 Slingers stand and shoot, stepping 3 tiles back whenever a chaser is within 3.5 tiles; 40 s on a long field. Thorns on and off.\n');
   say('| chasers | thorns | Slinger value left | chaser value left |');
   say('|---|---|---|---|');
   for (const enemy of ['guard', 'boarguard'] as UnitType[])
