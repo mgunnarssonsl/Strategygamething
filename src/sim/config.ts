@@ -621,7 +621,7 @@ export const CONFIG = {
       armorType: 'heavy' as ArmorType,
       xp: 35,
       bounty: 0,
-      attack: { type: 'normal' as AttackType, damage: 14, range: 0.5, cooldown: 1.35, windup: 0.4, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 0 },
+      attack: { type: 'normal' as AttackType, damage: 16, range: 0.5, cooldown: 1.35, windup: 0.4, acquire: 6, projectileSpeed: 0, minRange: 0, splash: 0 },
     },
     // Lean hyena-folk javelin thrower.
     gnoll: {
