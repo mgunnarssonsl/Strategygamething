@@ -1,0 +1,344 @@
+// Controlled combat scenarios for the three faction identities. No economy and no AI decisions:
+// armies are placed and given explicit orders. Each scenario runs over several jittered seeds,
+// and with mirrored sides where a side could matter. Where a mechanic is claimed to cause an
+// effect, the scenario is also run with that mechanic switched off (an ablation).
+//
+//   npx vite-node playtest/balance/scenarios.ts            # all, Markdown to stdout
+//   ONLY=burst,gore npx vite-node playtest/balance/scenarios.ts
+//
+// Value: armies are compared by the share of their own starting cost still standing (health-
+// weighted), so no exchange rate between gold and wood is needed inside a scenario. Equal-cost
+// match-ups need one; they are run at two wood prices (0.5 and 1.0 gold) and both are shown.
+import { CONFIG, type UnitType } from '../../src/sim/config';
+import { FACTION, type FactionId } from '../../src/sim/factions';
+import type { Game } from '../../src/sim/game';
+import type { Unit } from '../../src/sim/types';
+import { emptyGame } from '../../tests/helpers';
+
+const SEEDS = (process.env.SEEDS || '1,2,3,4,5,6').split(',').map(Number);
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const U = CONFIG.units as Record<string, { cost: { gold: number; wood: number }; pop: number }>;
+
+const want = (k: string) => !ONLY || ONLY.includes(k);
+const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN);
+const pct = (x: number) => `${(100 * x).toFixed(0)}%`;
+const f1 = (x: number) => x.toFixed(1);
+
+function arena(a: FactionId, b: FactionId, w = 56, h = 36) {
+  const g = emptyGame(w, h);
+  g.player(0).faction = a;
+  g.player(1).faction = b;
+  return g;
+}
+function place(g: Game, owner: number, list: UnitType[], x: number, y: number, cols: number, seed: number, mirror = false): Unit[] {
+  return list.map((t, i) => {
+    const dx = (i % cols) * 1.0 + ((seed * 7 + i) % 3) * 0.08;
+    return g.addUnit(t, owner, mirror ? x - dx : x + dx, y + Math.floor(i / cols) * 1.0 + ((seed + i) % 2) * 0.05);
+  });
+}
+const alive = (g: Game, us: Unit[]) => us.filter((u) => g.state.entities[u.id]);
+const ids = (us: Unit[]) => us.map((u) => u.id);
+function run(g: Game, ticks: number, stop?: () => boolean): number {
+  for (let i = 0; i < ticks; i++) {
+    g.step();
+    if (stop && i % 10 === 0 && stop()) return i;
+  }
+  return ticks;
+}
+const gone = (g: Game, a: Unit[], b: Unit[]) => () => !alive(g, a).length || !alive(g, b).length;
+/** Health-weighted share of the group's starting cost still standing (wood priced at `wood`). */
+function left(g: Game, us: Unit[], wood = 1): number {
+  const c = (u: Unit) => U[u.type].cost.gold + wood * U[u.type].cost.wood;
+  const total = us.reduce((s, u) => s + c(u), 0);
+  return alive(g, us).reduce((s, u) => s + c(u) * (u.hp / u.maxHp), 0) / total;
+}
+/** Temporarily change CONFIG values (for ablations), restoring them afterwards. */
+function withConfig<T>(changes: Array<[any, string, any]>, fn: () => T): T {
+  const old = changes.map(([o, k]) => o[k]);
+  for (const [o, k, v] of changes) o[k] = v;
+  try {
+    return fn();
+  } finally {
+    changes.forEach(([o, k], i) => (o[k] = old[i]));
+  }
+}
+const out: string[] = [];
+const say = (s = '') => out.push(s);
+
+// ---------------------------------------------------------------------------------------------
+// Burst profile: share of an army's damage dealt in the first 6 seconds of contact against the
+// same neutral target line (Crown Guards on hold). Explosive armies front-load their damage;
+// steady ones spread it evenly. Equal cost (wood at 0.7), mixed line infantry + ranged + cavalry.
+function burst(f: FactionId, seed: number, gore = true) {
+  const roles = ['melee', 'melee', 'cavalry', 'ranged', 'melee', 'ranged', 'cavalry'];
+  const list: UnitType[] = [];
+  let spent = 0;
+  for (let i = 0; spent < 1500 && i < 40; i++) {
+    const t = (FACTION[f].units as Record<string, string>)[roles[i % roles.length]] as UnitType;
+    list.push(t);
+    spent += U[t].cost.gold + 0.7 * U[t].cost.wood;
+  }
+  return withConfig([[CONFIG.myr.gore, 'units', gore ? ['boarrider'] : []]], () => {
+    const g = arena(f, 'crown');
+    const army = place(g, 0, list, 12, 12, 3, seed);
+    const wall = place(g, 1, Array(12).fill('guard'), 36, 10, 3, seed);
+    for (const u of wall) {
+      u.hp = u.maxHp = 5000; // a target that does not die, so the profile is not cut short
+      g.issue({ type: 'hold', player: 1, units: [u.id] });
+    }
+    g.issue({ type: 'attackMove', player: 0, units: ids(army), x: 40, y: 13 });
+    const dmg: number[] = [];
+    let contact = -1;
+    for (let t = 0; t < 20 * 60; t++) {
+      g.step();
+      for (const e of g.drainEvents()) {
+        if (e.type !== 'hit' || e.attackerOwner !== 0) continue;
+        if (contact < 0) contact = t;
+        const s = Math.floor((t - contact) / 20);
+        dmg[s] = (dmg[s] ?? 0) + e.damage;
+      }
+      if (contact >= 0 && t - contact > 20 * 30) break;
+    }
+    const total = dmg.reduce((s, d) => s + (d ?? 0), 0);
+    const first6 = dmg.slice(0, 6).reduce((s, d) => s + (d ?? 0), 0);
+    return { first6: first6 / total, perSec: total / 30 };
+  });
+}
+if (want('burst')) {
+  say('## Burst profile (who front-loads damage)\n');
+  say('Equal-cost mixed army (about 1500, wood at 0.7) attacking an unkillable Guard line for 30 s after first contact. Share of the 30 s damage dealt in the first 6 s: an even profile is 20%.\n');
+  say('| army | first 6 s share | damage / s over 30 s |');
+  say('|---|---|---|');
+  for (const f of ['crown', 'myr', 'wild'] as FactionId[]) {
+    const rs = SEEDS.map((s) => burst(f, s));
+    say(`| ${f} | ${pct(avg(rs.map((r) => r.first6)))} | ${f1(avg(rs.map((r) => r.perSec)))} |`);
+  }
+  const off = SEEDS.map((s) => burst('myr', s, false));
+  say(`| myr, Gore switched off | ${pct(avg(off.map((r) => r.first6)))} | ${f1(avg(off.map((r) => r.perSec)))} |`);
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Frontline: equal-cost line infantry against each other, head on (both sides attack-move).
+function frontline(a: FactionId, b: FactionId, seed: number, mirror: boolean, wood: number) {
+  const line = (f: FactionId) => (FACTION[f].units as Record<string, string>).melee as UnitType;
+  const n = (f: FactionId) => Math.round(1400 / (U[line(f)].cost.gold + wood * U[line(f)].cost.wood));
+  const g = arena(a, b);
+  const [L, R] = mirror ? [b, a] : [a, b];
+  const pl = place(g, mirror ? 1 : 0, Array(n(L)).fill(line(L)), 14, 10, 2, seed);
+  const pr = place(g, mirror ? 0 : 1, Array(n(R)).fill(line(R)), 40, 10, 2, seed, true);
+  const [ua, ub] = mirror ? [pr, pl] : [pl, pr];
+  g.issue({ type: 'attackMove', player: ua[0].owner, units: ids(ua), x: mirror ? 6 : 50, y: 13 });
+  g.issue({ type: 'attackMove', player: ub[0].owner, units: ids(ub), x: mirror ? 50 : 6, y: 13 });
+  const t = run(g, 20 * 120, gone(g, ua, ub));
+  return { a: left(g, ua, wood), b: left(g, ub, wood), secs: t / 20 };
+}
+if (want('frontline')) {
+  say('## Frontline: equal-cost line infantry head-on\n');
+  say('Guard (Crown), Boar Guard (Myrclan), Thornguard (Thornwild); about 1400 per side; sides mirrored. Value left = health-weighted share of own cost.\n');
+  say('| match-up | wood price | first wins | value left (first / second) | fight length s |');
+  say('|---|---|---|---|---|');
+  for (const [a, b] of [['crown', 'myr'], ['crown', 'wild'], ['myr', 'wild']] as Array<[FactionId, FactionId]>)
+    for (const wood of [0.5, 1]) {
+      const rs = SEEDS.flatMap((s) => [frontline(a, b, s, false, wood), frontline(a, b, s, true, wood)]);
+      say(`| ${a} vs ${b} | ${wood} | ${rs.filter((r) => r.a > r.b).length}/${rs.length} | ${pct(avg(rs.map((r) => r.a)))} / ${pct(avg(rs.map((r) => r.b)))} | ${f1(avg(rs.map((r) => r.secs)))} |`);
+    }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Crown protects its ranged: Boar Riders run at 4 Archers, exposed or behind 3 Guards.
+function protect(guards: boolean, seed: number, gore = true) {
+  return withConfig([[CONFIG.myr.gore, 'units', gore ? ['boarrider'] : []]], () => {
+    const g = arena('myr', 'crown');
+    const archers = place(g, 1, Array(4).fill('archer'), 40, 15, 2, seed);
+    const front = guards ? place(g, 1, Array(3).fill('guard'), 37, 14.5, 1, seed) : [];
+    const riders = place(g, 0, Array(3).fill('boarrider'), 18, 15, 1, seed);
+    for (const u of [...archers, ...front]) g.issue({ type: 'hold', player: 1, units: [u.id] });
+    g.issue({ type: 'attackMove', player: 0, units: ids(riders), x: 44, y: 16 });
+    const t = run(g, 20 * 60, gone(g, riders, [...archers, ...front]));
+    return { archers: alive(g, archers).length, riders: alive(g, riders).length, crown: left(g, [...archers, ...front]), secs: t / 20 };
+  });
+}
+if (want('gore')) {
+  say('## Crown protects its ranged; Myrclan reaches soft targets\n');
+  say('3 Boar Riders attack 4 Archers on hold, either exposed or with 3 Guards in front.\n');
+  say('| setup | archers left of 4 | riders left of 3 | seconds |');
+  say('|---|---|---|---|');
+  for (const [lab, gd, gore] of [['exposed', false, true], ['behind Guards', true, true], ['exposed, Gore off', false, false]] as Array<[string, boolean, boolean]>) {
+    const rs = SEEDS.map((s) => protect(gd, s, gore));
+    say(`| ${lab} | ${f1(avg(rs.map((r) => r.archers)))} | ${f1(avg(rs.map((r) => r.riders)))} | ${f1(avg(rs.map((r) => r.secs)))} |`);
+  }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Myrclan commitment and recovery: 4 Boar Riders charge 3 Sentinels + 3 Archers. The Crown
+// counterattacks (2 Lancers join) either during the winded window or after it has passed.
+function recovery(braced: boolean, counterAt: 'winded' | 'late' | 'none', seed: number) {
+  const g = arena('myr', 'crown');
+  const sent = place(g, 1, Array(3).fill('sentinel'), 36, 13, 1, seed);
+  const arch = place(g, 1, Array(3).fill('archer'), 38.5, 13, 1, seed);
+  const lanc = counterAt !== 'none' ? place(g, 1, Array(2).fill('lancer'), 41, 13.5, 1, seed) : [];
+  for (const s of sent) s.stance = braced;
+  const riders = place(g, 0, Array(4).fill('boarrider'), 16, 13, 1, seed);
+  for (const u of [...sent, ...arch, ...lanc]) g.issue({ type: 'hold', player: 1, units: [u.id] });
+  g.issue({ type: 'attackMove', player: 0, units: ids(riders), x: 44, y: 14 });
+  let gores = 0;
+  run(g, 20 * 20, () => (gores += g.drainEvents().filter((e) => e.type === 'gore').length) > 0);
+  // Myrclan stays committed (keeps fighting); the Crown counters now or after the window.
+  if (counterAt === 'late') run(g, 20 * (CONFIG.myr.gore.windedSeconds + 0.5));
+  const crown = [...sent, ...arch, ...lanc];
+  if (counterAt !== 'none') {
+    for (const s of sent) s.stance = false;
+    g.issue({ type: 'attackMove', player: 1, units: ids(alive(g, crown)), x: 10, y: 14 });
+  }
+  run(g, 20 * 12);
+  return { riders: left(g, riders), crown: left(g, crown) };
+}
+if (want('recovery')) {
+  say('## Myrclan: committed charge and punishable recovery\n');
+  say('4 Boar Riders charge 3 Sentinels backed by 3 Archers; 12 s after the Crown starts its counterattack. Value left = share of own cost.\n');
+  say('| Sentinels | Crown counterattack | rider value left | Crown value left |');
+  say('|---|---|---|---|');
+  for (const braced of [false, true])
+    for (const c of ['none', 'winded', 'late'] as const) {
+      const rs = SEEDS.map((s) => recovery(braced, c, s));
+      say(`| ${braced ? 'braced (Shield Stance)' : 'not braced'} | ${c === 'none' ? 'none (holds)' : c === 'winded' ? 'at once, riders winded' : 'after the winded window'} | ${pct(avg(rs.map((r) => r.riders)))} | ${pct(avg(rs.map((r) => r.crown)))} |`);
+    }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thornwild repeated engagements: fight 9 s, Thornwild withdraws for 35 s, fight again.
+// 'chase': the enemy pursues at once instead of resting. Regrowth ablation: no regrowth at all.
+function rhythm(enemy: FactionId, mode: 'continuous' | 'disengage' | 'chase', seed: number, regrow = true) {
+  return withConfig(
+    [
+      [CONFIG.wild, 'unitRegen', regrow ? CONFIG.wild.unitRegen : 0],
+      [CONFIG.wild, 'unitRegenShare', regrow ? CONFIG.wild.unitRegenShare : 0],
+    ],
+    () => {
+      const g = arena('wild', enemy);
+      const W: UnitType[] = ['thornguard', 'thornguard', 'thornguard', 'slinger', 'slinger', 'slinger', 'thornguard'];
+      const E: UnitType[] = enemy === 'crown' ? ['guard', 'guard', 'guard', 'archer', 'archer', 'archer'] : ['boarguard', 'boarguard', 'boarguard', 'gnoll', 'gnoll', 'gnoll'];
+      const w = place(g, 0, W, 14, 13, 3, seed), e = place(g, 1, E, 36, 13, 3, seed);
+      g.issue({ type: 'attackMove', player: 0, units: ids(w), x: 44, y: 14 });
+      g.issue({ type: 'attackMove', player: 1, units: ids(e), x: 6, y: 14 });
+      let regrown = 0;
+      if (mode !== 'continuous') {
+        run(g, 20 * 6);
+        run(g, 20 * 9, gone(g, w, e));
+        g.issue({ type: 'move', player: 0, units: ids(alive(g, w)), x: 3, y: 14 });
+        if (mode === 'chase') g.issue({ type: 'attackMove', player: 1, units: ids(alive(g, e)), x: 2, y: 14 });
+        else g.issue({ type: 'move', player: 1, units: ids(alive(g, e)), x: 50, y: 14 });
+        const hp0 = alive(g, w).reduce((s, u) => s + u.hp, 0);
+        run(g, 20 * 35, gone(g, w, e));
+        regrown = alive(g, w).reduce((s, u) => s + u.hp, 0) - hp0;
+        g.issue({ type: 'attackMove', player: 0, units: ids(alive(g, w)), x: 50, y: 14 });
+        g.issue({ type: 'attackMove', player: 1, units: ids(alive(g, e)), x: 3, y: 14 });
+      }
+      run(g, 20 * 150, gone(g, w, e));
+      return { w: left(g, w, 0.7), e: left(g, e, 0.7), regrown };
+    },
+  );
+}
+if (want('rhythm')) {
+  say('## Thornwild: disengage, regrow, return\n');
+  say('7 Thornwild (4 Thornguard, 3 Slingers) against 6 enemy line + ranged. Disengage: 9 s fight, 35 s apart, fight to the end. Chase: the enemy pursues the withdrawal. Value left at wood 0.7.\n');
+  say('| enemy | mode | regrowth | Thornwild wins | value left wild / enemy | health regrown while apart |');
+  say('|---|---|---|---|---|---|');
+  for (const enemy of ['crown', 'myr'] as FactionId[])
+    for (const [mode, regrow] of [['continuous', true], ['disengage', true], ['disengage', false], ['chase', true]] as Array<['continuous' | 'disengage' | 'chase', boolean]>) {
+      const rs = SEEDS.map((s) => rhythm(enemy, mode, s, regrow));
+      say(`| ${enemy} | ${mode} | ${regrow ? 'on' : 'off'} | ${rs.filter((r) => r.w > r.e).length}/${rs.length} | ${pct(avg(rs.map((r) => r.w)))} / ${pct(avg(rs.map((r) => r.e)))} | ${f1(avg(rs.map((r) => r.regrown)))} |`);
+    }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thornwild control: 3 Slingers retreat (kite) from 3 chasing melee units; thorns on or off.
+function kite(enemy: UnitType, briarOn: boolean, seed: number) {
+  return withConfig([[CONFIG.wild, 'briarSlow', briarOn ? CONFIG.wild.briarSlow : 0]], () => {
+    const g = arena('wild', enemy === 'guard' ? 'crown' : 'myr', 80, 30);
+    const s = place(g, 0, Array(3).fill('slinger'), 20, 13, 1, seed);
+    const m = place(g, 1, Array(3).fill(enemy), 27, 13, 1, seed);
+    // The Slingers alternate: shoot while the chasers close, step back when they get near.
+    g.issue({ type: 'attackMove', player: 1, units: ids(m), x: 2, y: 14 });
+    for (let t = 0; t < 20 * 30; t++) {
+      if (t % 10 === 0)
+        for (const u of alive(g, s)) {
+          const near = alive(g, m).some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 2.5);
+          if (near) g.issue({ type: 'move', player: 0, units: [u.id], x: Math.max(1, u.x - 4), y: u.y });
+          else if (u.order?.type !== 'attackMove') g.issue({ type: 'attackMove', player: 0, units: [u.id], x: 60, y: 14 });
+        }
+      g.step();
+    }
+    return { slingers: left(g, s), melee: left(g, m) };
+  });
+}
+if (want('kite')) {
+  say('## Thornwild control: Briar Slingers kiting melee\n');
+  say('3 Slingers step back when a chaser gets within 2.5 tiles, shoot otherwise; 30 s. Thorns on and off.\n');
+  say('| chasers | thorns | Slinger value left | chaser value left |');
+  say('|---|---|---|---|');
+  for (const enemy of ['guard', 'boarguard'] as UnitType[])
+    for (const b of [true, false]) {
+      const rs = SEEDS.map((sd) => kite(enemy, b, sd));
+      say(`| 3 ${enemy} | ${b ? 'on' : 'off'} | ${pct(avg(rs.map((r) => r.slingers)))} | ${pct(avg(rs.map((r) => r.melee)))} |`);
+    }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Equal-investment armies: both sides attack-move on open ground, mirrored, two wood prices.
+const COMPS: Record<string, string[]> = {
+  mixed: ['melee', 'melee', 'ranged', 'melee', 'ranged', 'cavalry', 'support', 'ranged', 'melee'],
+  melee: ['melee'],
+  ranged: ['ranged', 'ranged', 'melee'],
+  cavalry: ['cavalry', 'cavalry', 'melee'],
+  elite: ['melee', 'ranged', 'elite', 'support', 'melee', 'ranged'],
+};
+const ELITE: Record<FactionId, string> = { crown: 'musketeer', wild: 'shifter', myr: 'minotaur' };
+function armyOf(f: FactionId, comp: string, budget: number, wood: number): UnitType[] {
+  const outList: UnitType[] = [];
+  let spent = 0;
+  for (let i = 0; i < 200; i++) {
+    const role = COMPS[comp][i % COMPS[comp].length];
+    const t = (role === 'elite' ? ELITE[f] : (FACTION[f].units as Record<string, string>)[role]) as UnitType;
+    const c = U[t].cost.gold + wood * U[t].cost.wood;
+    if (spent + c > budget) break;
+    outList.push(t);
+    spent += c;
+  }
+  return outList;
+}
+function fight(a: FactionId, b: FactionId, comp: string, seed: number, mirror: boolean, wood: number, budget: number) {
+  const g = arena(mirror ? b : a, mirror ? a : b, 48, 30);
+  const L = mirror ? b : a, R = mirror ? a : b;
+  const pl = place(g, 0, armyOf(L, comp, budget, wood), 10, 9, 3, seed);
+  const pr = place(g, 1, armyOf(R, comp, budget, wood), 36, 9, 3, seed, true);
+  g.issue({ type: 'attackMove', player: 0, units: ids(pl), x: 44, y: 13 });
+  g.issue({ type: 'attackMove', player: 1, units: ids(pr), x: 4, y: 13 });
+  run(g, 20 * 150, gone(g, pl, pr));
+  const [ua, ub] = mirror ? [pr, pl] : [pl, pr];
+  return { a: left(g, ua, wood), b: left(g, ub, wood) };
+}
+if (want('armies')) {
+  say('## Equal-investment armies (open field, head-on)\n');
+  say('Budget 2400 per side; wood priced at 0.5 and 1.0 gold. Wins for the first-named of 2 x seeds games (sides mirrored).\n');
+  const comps = Object.keys(COMPS);
+  say(`| match-up | wood | ${comps.join(' | ')} |`);
+  say(`|---|---|${comps.map(() => '---').join('|')}|`);
+  for (const [a, b] of [['crown', 'myr'], ['crown', 'wild'], ['myr', 'wild']] as Array<[FactionId, FactionId]>)
+    for (const wood of [0.5, 1]) {
+      const cells = comps.map((c) => {
+        const rs = SEEDS.slice(0, 3).flatMap((s) => [fight(a, b, c, s, false, wood, 2400), fight(a, b, c, s, true, wood, 2400)]);
+        return `${rs.filter((r) => r.a > r.b).length}/${rs.length}`;
+      });
+      say(`| ${a} vs ${b} | ${wood} | ${cells.join(' | ')} |`);
+    }
+  say('');
+}
+
+console.log(out.join('\n'));
