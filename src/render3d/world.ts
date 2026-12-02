@@ -1706,11 +1706,12 @@ export class World3D {
     for (const z of this.game.state.zones) {
       if (z.kind === 'trap' ? !trapVisible(this.game, z, client.player) : !this.game.vision.isVisible(client.player, Math.floor(z.x), Math.floor(z.y))) continue;
       const color = ZONE_COLORS[z.kind];
-      wanted.push({ x: z.x, y: z.y, r: z.radius, color, opacity: 0.7 });
-      wanted.push({ x: z.x, y: z.y, r: z.radius * 0.6, color, opacity: 0.35 });
-      if (z.kind !== 'trap' && Math.random() < 0.25) {
+      wanted.push({ x: z.x, y: z.y, r: z.radius, color, opacity: 0.9 });
+      wanted.push({ x: z.x, y: z.y, r: z.radius * 0.66, color, opacity: 0.6 });
+      wanted.push({ x: z.x, y: z.y, r: z.radius * 0.33, color, opacity: 0.4 });
+      if (z.kind !== 'trap' && Math.random() < 0.6) {
         const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * z.radius;
-        this.burst(z.x + Math.cos(a) * d, 0.15, z.y + Math.sin(a) * d, 1, color, 0.4, now);
+        this.burst(z.x + Math.cos(a) * d, 0.15, z.y + Math.sin(a) * d, 2, z.kind === 'briar' ? '#8a5a2a' : color, 0.4, now);
       }
     }
     if (client.hoverId && !client.selected.includes(client.hoverId)) {
@@ -1840,7 +1841,7 @@ export class World3D {
   }
 }
 
-const ZONE_COLORS: Record<'trap' | 'mist' | 'bog' | 'spirits' | 'briar', string> = { briar: '#7aa83a', bog: '#5a6a3a', mist: '#7dff8a', spirits: '#9ad8ff', trap: '#c08040' };
+const ZONE_COLORS: Record<'trap' | 'mist' | 'bog' | 'spirits' | 'briar', string> = { briar: '#5a2f14', bog: '#3a4a5a', mist: '#7dff8a', spirits: '#9ad8ff', trap: '#c08040' };
 const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy', string> = { winded: '#9a9a8a', frenzy: '#ff3a2a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
 
 function attacking(u: Unit): boolean {

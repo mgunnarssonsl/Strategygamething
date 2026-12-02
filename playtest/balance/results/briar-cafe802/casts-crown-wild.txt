@@ -1,0 +1,18 @@
+24 games, first 14 minutes
+crown cry                used in 22/24 games, 2.3 casts/game, first at 7.4 min
+crown hammer             used in 24/24 games, 6.2 casts/game, first at 4.3 min
+crown mark               used in 9/24 games, 1.4 casts/game, first at 11.0 min
+crown mend               used in 16/24 games, 2.5 casts/game, first at 9.0 min
+crown skill:aim          used in 10/24 games, 1.2 casts/game, first at 11.8 min
+crown volley             used in 13/24 games, 1.8 casts/game, first at 11.1 min
+wild barkskin            used in 23/24 games, 4.2 casts/game, first at 5.7 min
+wild entangle            used in 24/24 games, 7.9 casts/game, first at 3.2 min
+wild howl                used in 18/24 games, 1.0 casts/game, first at 9.7 min
+wild skill:barkshield    used in 2/24 games, 0.3 casts/game, first at 10.6 min
+wild skill:briarpatch    used in 24/24 games, 22.3 casts/game, first at 4.0 min
+wild skill:leap          used in 1/24 games, 0.1 casts/game, first at 13.5 min
+wild skill:pounce        used in 5/24 games, 0.9 casts/game, first at 12.7 min
+wild skill:root          used in 6/24 games, 0.5 casts/game, first at 12.6 min
+wild skill:shift         used in 9/24 games, 1.0 casts/game, first at 12.8 min
+wild snare               used in 5/24 games, 0.6 casts/game, first at 13.5 min
+wild thornrain           used in 11/24 games, 1.6 casts/game, first at 11.9 min

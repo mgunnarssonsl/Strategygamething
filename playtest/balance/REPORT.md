@@ -1,7 +1,8 @@
 # Balance report
 
-Status: **work in progress.** The faction-identity task is not complete: shields do not measurably
-counter the charge, and Briar thorns do not deliver control (Myrclan's burst: section 8).
+Status: **work in progress.** Outstanding: raised shields do not measurably counter the charge;
+Thornwild's head-on weakness is probably too strong; Rootbind, Bark Shield and hero roots are not
+measured. Done in later rounds: Myrclan's burst (section 8), Thornwild's control (section 9).
 See section 6 for what the evidence does and does not support.
 
 All numbers come from the tools in this folder (see README.md) and the committed results:
@@ -12,6 +13,8 @@ All numbers come from the tools in this folder (see README.md) and the committed
 | `results/ai-096d24b/` | `096d24b` | + AI economy fixes (staffing, gold-capped expansion); no unit or faction numbers changed |
 | `results/bg16-75eef8d/` | `75eef8d` | + Boar Guard damage 14 -> 16 (only Myrclan matchups rerun; Crown vs Thornwild has no Boar Guards and is deterministic, so its `ai-096d24b` results stand) |
 | `results/burst-c10f97f/` | `c10f97f` | + Warcry redesigned as a short frenzy with a winded price; Gnoll damage 15 -> 17 (Myrclan matchups rerun) |
+| `results/briar-0eb6dd2/` | `0eb6dd2` | + Briar Slingers lay a Briar Patch instead of on-hit thorns (Thornwild matchups rerun) |
+| `results/briar-cafe802/` | `cafe802` | + the computer lays one patch per spot (current; Thornwild matchups rerun; Crown vs Myrclan has no Thornwild units, so its `burst-c10f97f` result stands) |
 
 Settings for both tournaments: all three matchups; maps Twin Vales, Rivercross, Highland Crown;
 AI styles balanced, raider, expander, warden; seeds 3, 4, 5; every game played twice with the
@@ -34,6 +37,8 @@ Share = first-named faction's share of decided games, with 95% interval.
 | Thornwild vs Myrclan | bg16 | 72 | 33-37-2 | 47% (36-59) | 12-10-2 | 7-17 | 14-10 | 15-20-1 / 18-17-1 |
 | Crown vs Myrclan | burst | 72 | 43-29-0 | 60% (48-70) | 13-11 | 18-6 | 12-12 | 25-11 / 18-18 |
 | Thornwild vs Myrclan | burst | 72 | 32-39-1 | 45% (34-57) | 11-12-1 | 8-16 | 13-11 | 16-19-1 / 16-20 |
+| Crown vs Thornwild | briar (cafe802) | 72 | 33-39-0 | 46% (35-57) | 5-19 | 17-7 | 11-13 | 20-16 / 13-23 |
+| Thornwild vs Myrclan | briar (cafe802) | 72 | 36-36-0 | 50% (39-61) | 12-12 | 9-15 | 15-9 | 17-19 / 19-17 |
 
 Game lengths (ai run, median 15.2-15.4 min): Crown beats Myrclan 19-1 in games under 14 minutes
 and 27-17 between 14 and 20; few games reach 20 minutes (16 of 216), so long-game results are
@@ -131,11 +136,11 @@ Balance change made in this round, and why:
 | Myrclan: shields as readable counterplay to the charge | **no measurable effect** | braced vs unbraced Sentinels change rider losses by 2-5 points |
 | Myrclan: roles kept (Boar Guard frontline and cavalry counter, fragile Gnolls, slow unarmored Ogres) | implemented | unit stats; Myrclan wins all equal-cost cavalry fights against Crown (5-6/6) |
 | Myrclan: playable after a failed attack | not shown | needs human play; the AI does not choose when to commit |
-| Thornwild: regeneration rewards disengaging and returning | implemented, small | disengage-and-return: against Myrclan 2/6 wins with regrowth vs 1/6 without (9% vs 0% value left); against Crown 1/6 vs 0/6 |
+| Thornwild: regeneration rewards disengaging and returning | implemented, small | disengage-and-return against Crown: 1/6 wins with regrowth, 0/6 without; against Myrclan (with the stronger Gnolls) 0/6 either way, but the enemy keeps 18% of its value with regrowth against 30% without (`briar-cafe802`) |
 | Thornwild: punished before it recovers | implemented | chased withdrawal: 0/6 against both |
 | Thornwild: regeneration does not trivialize active combat | implemented | regrowth waits 8 s after being hurt or attacking (unit tests) |
-| Thornwild: control enabling retreats and positioning | **not delivered by Briar thorns** | kiting Slingers keep 22% of their value without thorns, 25% with (36% vs 39% against Boar Guards); even a 45% slow only reaches 27%. Rootbind, Bark Shield and hero roots exist but are not yet measured |
-| Thornwild: lower immediate durability, less explosive | implemented, possibly too far | loses nearly every equal-cost head-on fight against both factions at either wood price; it wins AI matches through economy and army size, not fights |
+| Thornwild: control enabling retreats and positioning | implemented (Briar Patch, section 9) | withdrawing under pursuit with patches laid, Thornwild loses 8% of its value against Crown (14% without) and 6% against Myrclan (23% without); the old on-hit thorns had no measurable effect and were removed. Rootbind, Bark Shield and hero roots exist but are not measured |
+| Thornwild: lower immediate durability, less explosive | implemented, **probably too far** | loses every equal-cost early clash (tier I + hero) against both factions with nothing left, and nearly every equal-cost head-on army fight; it holds even in AI matches through economy, army size and (now) Briar Patches, not through fights |
 
 ## 8. Round: Myrclan burst (`c10f97f`)
 
@@ -172,6 +177,33 @@ AI matches: Crown vs Myrclan 60% (48-70), essentially unchanged overall; short g
 Myrclan (8-15, was 6-20); Thornwild vs Myrclan 45% (Myrclan 19-7 in short games, Thornwild ahead
 in the few long ones). Visual: `playtest/tmp/shots/warcry.png` (not committed) shows the cast,
 the frenzy rings and the winded rings.
+
+## 9. Round: Thornwild control (`0eb6dd2`, `cafe802`)
+
+The on-hit Briar thorns (15% movement slow for 1.5 s on each Slinger hit) had no measurable
+effect: kiting Slingers kept 22% of their value without them and 25% with them; a withdrawal
+under pursuit lost the same with thorns off, as they were, or at 30% for 4 s. A slow that lands
+only while Slingers shoot cannot cover a retreat, when they are not shooting.
+
+| change | before | after | why |
+|---|---|---|---|
+| Briar Slinger | on-hit thorns, 15% slow for 1.5 s | Briar Patch skill: a 2.2-tile thicket at a point within 6 tiles, enemies inside slowed 45% (moving and striking) for 7 s; 20 s cooldown | control placed on purpose: across a chase, a choke or a push into the back line; reuses the Bog Field's ground zones; counterplay is to go around, wait, or shoot from range |
+| AI | - | Slingers lay a patch on two or more melee enemies within 4 tiles; one patch per spot | uses it in 24/24 games (22 per game against Crown: still in most melee fights, not only retreats) |
+| Display | ground zones were not drawn at all | zones show a ring at their edge and drifting motes | the patch must be visible to be avoided; the Bog Field, Healing Mist, spirits and visible traps gain the same |
+
+Withdrawal under pursuit (`scenarios.ts`, 6 runs; fight 8 s, then withdraw 15 s while chased):
+
+| enemy | patches | value lost withdrawing | units lost |
+|---|---|---|---|
+| Crown | none | 14% | 0.7 |
+| Crown | laid | 8% | 0.3 |
+| Myrclan | none | 23% | 1.5 |
+| Myrclan | laid | 6% | 0.5 |
+
+Against the Crown the benefit is smaller, as it should be: its Archers keep shooting over the
+patch. AI matches (72 each): Crown vs Thornwild 46% (35-57), Thornwild vs Myrclan 50% (39-61).
+Crown vs Thornwild splits by map (Vales 5-19, Rivercross 17-7); with 24 games per map that is not
+clearly real, but it is the largest split left and worth a second look.
 
 ## 7. Limitations
 
