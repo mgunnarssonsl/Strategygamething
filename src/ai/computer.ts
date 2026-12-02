@@ -1234,7 +1234,9 @@ export class ComputerPlayer {
         if (chasers.length >= 2) {
           const cx = chasers.reduce((s, f) => s + f.x, 0) / chasers.length;
           const cy = chasers.reduce((s, f) => s + f.y, 0) / chasers.length;
-          if (dist({ x: cx, y: cy }, u) <= CONFIG.skills.briarpatch.range && use(u, 'briarpatch', -1, cx, cy)) continue;
+          // One patch at a time on a spot: overlapping patches do not slow any more.
+          const covered = game.state.zones.some((z) => z.kind === 'briar' && z.owner === P && dist(z, { x: cx, y: cy }) < z.radius);
+          if (!covered && dist({ x: cx, y: cy }, u) <= CONFIG.skills.briarpatch.range && use(u, 'briarpatch', -1, cx, cy)) continue;
         }
         continue;
       }
