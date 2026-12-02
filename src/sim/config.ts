@@ -16,7 +16,7 @@ export type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified' | 'hero';
 
 /** Relative weights of the soldier types a computer player aims to field. */
 /** What an ability does (several abilities can share an effect with their own numbers). */
-export type AbilityEffect = 'bolt' | 'rally' | 'heal' | 'area' | 'burn' | 'mark' | 'slow' | 'ward' | 'reveal' | 'dash' | 'endure' | 'pierce' | 'trap' | 'mist' | 'bog' | 'spirits';
+export type AbilityEffect = 'bolt' | 'rally' | 'heal' | 'area' | 'burn' | 'mark' | 'slow' | 'ward' | 'reveal' | 'dash' | 'endure' | 'pierce' | 'trap' | 'mist' | 'bog' | 'spirits' | 'frenzy';
 export type ArmyMix = { guard: number; archer: number; lancer: number; cleric: number; mangonel: number };
 /** How a strategic style shifts a difficulty profile (timings multiply, counts add). */
 export type StyleAdjust = {
@@ -641,7 +641,7 @@ export const CONFIG = {
       armorType: 'light' as ArmorType,
       xp: 30,
       bounty: 0,
-      attack: { type: 'pierce' as AttackType, damage: 15, range: 5.5, cooldown: 1.6, windup: 0.45, acquire: 7, projectileSpeed: 13, minRange: 0, splash: 0 },
+      attack: { type: 'pierce' as AttackType, damage: 17, range: 5.5, cooldown: 1.6, windup: 0.45, acquire: 7, projectileSpeed: 13, minRange: 0, splash: 0 },
     },
     // A swift swamp lizard that scouts; it does not pick fights.
     marshscout: {
@@ -1263,11 +1263,14 @@ export const CONFIG = {
         damage: [60, 95, 130], stun: [0.75, 1, 1.25], duration: [0, 0, 0], bonus: [3, 3, 4], heal: [0, 0, 0], projectileSpeed: 11,
         desc: 'Charges along open ground and slams into the enemies where it stops: up to 3 (4 at rank 3) are hurt and briefly dazed.',
       },
+      // Warcry (Myrclan's commit): a short, violent surge, bonus[] more damage for duration[],
+      // after which everyone it touched is winded for CONFIG.myr.frenzyWinded seconds. The
+      // Crown's Battle Cry is the steady version (less, for longer, no price).
       warcry: {
-        effect: 'rally' as AbilityEffect,
+        effect: 'frenzy' as AbilityEffect,
         name: 'Warcry', hero: 'chieftain', hotkey: 'W', learnLevel: 2, target: 'none', range: 0, radius: 8, mana: 60, cooldown: 30,
-        damage: [0, 0, 0], stun: [0, 0, 0], duration: [12, 12, 12], bonus: [0.15, 0.25, 0.35], heal: [0, 0, 0], projectileSpeed: 0,
-        desc: 'A bellow on the war horn: nearby allies deal more damage for a while.',
+        damage: [0, 0, 0], stun: [0, 0, 0], duration: [5, 5, 5], bonus: [0.5, 0.65, 0.8], heal: [0, 0, 0], projectileSpeed: 0,
+        desc: 'A bellow on the war horn: nearby allies strike far harder for 5 seconds, then are winded for a few seconds.',
       },
       // Endurance: the Chieftain takes bonus[] less damage (never all of it) for duration[].
       endurance: {
@@ -1501,6 +1504,8 @@ export const CONFIG = {
      * A Gore into a raised shield (Shield Stance, a Brace facing it) staggers the rider
      * for `blockedStun` seconds instead of its target.
      */
+    /** Seconds a Warcry's frenzy leaves its warriors winded once it ends. */
+    frenzyWinded: 3,
     gore: { units: ['boarrider'] as string[], runUp: 4, cap: 6, decay: 3, damage: 4, stun: 0.6, windedSeconds: 4.5, windedSpeed: 0.6, windedAttackSlow: 0.6, windedArmor: -2, blockedStun: 1.2 },
   },
 
@@ -2637,6 +2642,9 @@ export const CONFIG = {
     regrowWait: 45,
     /** Myrclan: Boar Riders dive at archers, casters and healers this close. */
     diveRange: 9,
+    /** Myrclan: Warcry once this many soldiers are within frenzyContact tiles of an enemy. */
+    frenzyEngaged: 3,
+    frenzyContact: 2,
     /** Any faction: cavalry runs down fleeing enemies below this share of health, this close. */
     pursueShare: 0.35,
     pursueRange: 7,

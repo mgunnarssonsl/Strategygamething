@@ -158,7 +158,12 @@ export function updateStatus(game: Game, units: readonly Unit[]): void {
   const tick = game.state.tick;
   for (const u of units) {
     if (u.hero && isHeroType(u.type)) u.hero.mana = Math.min(u.hero.maxMana, u.hero.mana + CONFIG.heroTypes[u.type].manaRegen * TICK_SECONDS);
-    if (u.buffs.length) u.buffs = u.buffs.filter((b) => b.until > tick);
+    if (u.buffs.length) {
+      // A Warcry's frenzy burns out into exhaustion: winded for a few seconds.
+      const spent = u.buffs.some((b) => b.kind === 'frenzy' && b.until <= tick);
+      u.buffs = u.buffs.filter((b) => b.until > tick);
+      if (spent) addBuff(u, 'winded', tick + secondsToTicks(CONFIG.myr.frenzyWinded), 1);
+    }
   }
   if (game.state.reveals.length) game.state.reveals = game.state.reveals.filter((r) => r.until > tick);
 }
@@ -264,6 +269,9 @@ function cast(game: Game, u: Unit, ability: AbilityId, t: Unit | null, at: { x: 
       break;
     case 'rally':
       for (const a of game.units()) if (a.owner === u.owner && !a.hidden && len(a.x - u.x, a.y - u.y) <= def.radius) addBuff(a, 'cry', until, def.bonus[r]);
+      break;
+    case 'frenzy':
+      for (const a of game.units()) if (a.owner === u.owner && !a.hidden && len(a.x - u.x, a.y - u.y) <= def.radius) addBuff(a, 'frenzy', until, def.bonus[r]);
       break;
     case 'heal':
       if (t) t.hp = Math.min(t.maxHp, t.hp + def.heal[r]);

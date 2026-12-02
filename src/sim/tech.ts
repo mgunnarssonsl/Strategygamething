@@ -61,7 +61,7 @@ export function attackDamage(game: Game, u: Unit): number {
   let dmg = CONFIG.units[u.type].attack.damage;
   if (upgradesWeapons(u.type)) dmg += CONFIG.tech.weaponBonus * levels(game, u.owner, upgrades(game, u.owner).weapons);
   if (u.hero && isHeroType(u.type)) dmg += CONFIG.heroTypes[u.type].damagePerLevel * (u.hero.level - 1) + itemBonus(u, 'damage');
-  return Math.round(dmg * (1 + buffAmount(u, 'cry')) * vetDamageFactor(u));
+  return Math.round(dmg * (1 + buffAmount(u, 'cry') + buffAmount(u, 'frenzy')) * vetDamageFactor(u));
 }
 
 export function armorValue(game: Game, t: Unit | Building): number {

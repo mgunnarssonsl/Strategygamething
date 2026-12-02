@@ -12,7 +12,8 @@ import { CONFIG, secondsToTicks } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { moveSpeed } from '../src/sim/movement';
 import { primed, winded } from '../src/sim/myrclan';
-import { armorValue } from '../src/sim/tech';
+import { armorValue, attackDamage } from '../src/sim/tech';
+import { initHero } from '../src/sim/hero';
 import type { GameEvent } from '../src/sim/types';
 import { emptyGame, run, runUntil } from './helpers';
 
@@ -124,5 +125,30 @@ describe('Thornwild rhythm', () => {
     g.issue({ type: 'move', player: 0, units: [s.id], x: 2, y: 10.5 });
     run(g, secondsToTicks(W.briarSeconds) + 20);
     expect(t.buffs.some((b) => b.kind === 'briar')).toBe(false);
+  });
+});
+
+describe('Warcry (Myrclan commit)', () => {
+  const W = CONFIG.hero.abilities.warcry;
+  it('a short, strong surge for nearby allies, then they are winded; the Crown\'s Battle Cry stays the long, steady one', () => {
+    const g = emptyGame(40, 20);
+    g.player(0).faction = 'myr';
+    const h = g.addUnit('chieftain', 0, 10.5, 10.5);
+    initHero(g, h, 2, CONFIG.hero.xpForLevel[1], []);
+    const ally = g.addUnit('boarguard', 0, 12.5, 10.5);
+    const far = g.addUnit('boarguard', 0, 30.5, 10.5);
+    const base = attackDamage(g, ally);
+    g.issue({ type: 'cast', player: 0, units: [h.id], ability: 'warcry', targetId: -1 });
+    run(g, 2);
+    expect(attackDamage(g, ally)).toBe(Math.round(CONFIG.units.boarguard.attack.damage * (1 + W.bonus[0])));
+    expect(far.buffs).toHaveLength(0);
+    run(g, secondsToTicks(W.duration[0]));
+    expect(attackDamage(g, ally)).toBe(base);
+    expect(winded(ally)).toBe(true);
+    run(g, secondsToTicks(CONFIG.myr.frenzyWinded) + 2);
+    expect(winded(ally)).toBe(false);
+    const cry = CONFIG.hero.abilities.cry;
+    expect(W.duration[0]).toBeLessThan(cry.duration[0]);
+    expect(W.bonus[0]).toBeGreaterThan(cry.bonus[0]);
   });
 });

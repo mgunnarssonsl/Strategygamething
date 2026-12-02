@@ -1117,6 +1117,13 @@ export class ComputerPlayer {
           if (h.hp < h.maxHp * 0.7 && tryCast(ability, -1)) break;
           continue;
         }
+        // Myrclan's Warcry at the moment of commitment: once the line is actually in contact,
+        // not on sight (the frenzy is short and leaves everyone winded).
+        if (def.effect === 'frenzy') {
+          const engaged = allies.filter((a) => !a.hero && foes.some((f) => !isWorker(f.type) && dist(a, f) < CONFIG.ai.frenzyContact)).length;
+          if (engaged >= CONFIG.ai.frenzyEngaged && tryCast(ability, -1)) break;
+          continue;
+        }
         if (def.effect === 'mist') {
           const wounded = allies.filter((u) => u.hp < u.maxHp * 0.75);
           const best = wounded.reduce<{ u: Unit; n: number } | null>((acc, a) => {

@@ -92,7 +92,7 @@ export interface HeroState {
  */
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */
-  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar';
+  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar' | 'frenzy';
   until: number;
   amount: number;
 }

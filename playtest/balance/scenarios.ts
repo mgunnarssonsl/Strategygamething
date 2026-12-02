@@ -14,6 +14,8 @@ import { FACTION, type FactionId } from '../../src/sim/factions';
 import type { Game } from '../../src/sim/game';
 import type { Unit } from '../../src/sim/types';
 import { emptyGame } from '../../tests/helpers';
+import { initHero } from '../../src/sim/hero';
+import type { AbilityId } from '../../src/sim/config';
 
 const SEEDS = (process.env.SEEDS || '1,2,3,4,5,6').split(',').map(Number);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
@@ -115,6 +117,95 @@ if (want('burst')) {
   }
   const off = SEEDS.map((s) => burst('myr', s, false));
   say(`| myr, Gore switched off | ${pct(avg(off.map((r) => r.first6)))} | ${f1(avg(off.map((r) => r.perSec)))} |`);
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Early clash: the tier-I armies that decide short games (line infantry, ranged, the frontline
+// hero at level 2), equal cost, head on. Each hero uses its rallying cry once, at first contact,
+// as a player would when committing. Measures the outcome, how front-loaded each side's damage
+// is, and (Crown only) a counterattack timed for after the Myrclan cry.
+const HERO: Record<FactionId, { type: UnitType; cry: AbilityId }> = {
+  crown: { type: 'hero', cry: 'cry' },
+  myr: { type: 'chieftain', cry: 'warcry' },
+  wild: { type: 'warden', cry: 'howl' },
+};
+function heroFor(g: Game, owner: number, f: FactionId, x: number, y: number, level: number): Unit {
+  const h = g.addUnit(HERO[f].type, owner, x, y);
+  initHero(g, h, level, CONFIG.hero.xpForLevel[level - 1], []);
+  return h;
+}
+function clash(a: FactionId, b: FactionId, seed: number, mirror: boolean, noCry = '', punish = '') {
+  const g = arena(mirror ? b : a, mirror ? a : b, 56, 36);
+  const L = mirror ? b : a, R = mirror ? a : b;
+  const roles = ['melee', 'ranged', 'melee', 'ranged', 'melee', 'melee', 'ranged', 'ranged', 'melee'];
+  const tier1 = (f: FactionId) => roles.map((r) => (FACTION[f].units as Record<string, string>)[r] as UnitType);
+  const hl = heroFor(g, 0, L, 15, 14, 2), hr = heroFor(g, 1, R, 40, 14, 2);
+  const pl = [...place(g, 0, tier1(L), 14, 10, 3, seed), hl];
+  const pr = [...place(g, 1, tier1(R), 42, 10, 3, seed, true), hr];
+  g.drainEvents();
+  g.issue({ type: 'attackMove', player: 0, units: ids(pl), x: 50, y: 13 });
+  g.issue({ type: 'attackMove', player: 1, units: ids(pr), x: 6, y: 13 });
+  const dmg: number[][] = [[], []];
+  let contact = -1;
+  const cried = [false, false];
+  let frenzied = 0;
+  for (let t = 0; t < 20 * 120; t++) {
+    g.step();
+    for (const e of g.drainEvents()) {
+      if (e.type !== 'hit' || e.attackerOwner > 1) continue;
+      if (contact < 0) contact = t;
+      const s = Math.floor((t - contact) / 20);
+      dmg[e.attackerOwner][s] = (dmg[e.attackerOwner][s] ?? 0) + e.damage;
+    }
+    if (contact >= 0)
+      for (const [p, h] of [[0, hl], [1, hr]] as Array<[number, Unit]>) {
+        const f = p === 0 ? L : R;
+        const mine = alive(g, p === 0 ? pl : pr), theirs = alive(g, p === 0 ? pr : pl);
+        const engaged = mine.filter((u) => !u.hero && theirs.some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 2)).length;
+        if (!cried[p] && noCry === f) cried[p] = true;
+        // Crown waiting out the Warcry: its own cry once Myrclan's warriors are winded.
+        const waitFor = punish === f && !theirs.some((e) => e.buffs.some((b) => b.kind === 'winded'));
+        if (!cried[p] && engaged >= 3 && !waitFor && g.state.entities[h.id]) {
+          g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry, targetId: -1 });
+          cried[p] = true;
+        }
+      }
+    frenzied = Math.max(frenzied, g.units().filter((u) => u.buffs.some((b) => b.kind === 'frenzy')).length);
+    if (gone(g, pl, pr)()) break;
+  }
+  const [ua, ub] = mirror ? [pr, pl] : [pl, pr];
+  const [da, db] = mirror ? [dmg[1], dmg[0]] : [dmg[0], dmg[1]];
+  // Peak: the side's best 5-second window against its average 5 seconds while it was fighting.
+  const share = (d: number[]) => {
+    const sec = Array.from({ length: d.length }, (_, i) => d[i] ?? 0);
+    const active = sec.length;
+    if (active < 5) return 1;
+    let best = 0;
+    for (let i = 0; i + 5 <= active; i++) best = Math.max(best, sec.slice(i, i + 5).reduce((s, x) => s + x, 0));
+    const mean = (sec.reduce((s, x) => s + x, 0) / active) * 5;
+    return mean ? best / mean : 1;
+  };
+  if (process.env.DEBUG) console.log('cried', cried, 'frenzied max', frenzied);
+  return { a: left(g, ua, 0.7), b: left(g, ub, 0.7), burstA: share(da), burstB: share(db) };
+}
+if (want('clash')) {
+  say('## Early clash: tier-I armies with their level-2 hero\n');
+  say('5 line infantry + 4 ranged + the frontline hero (level 2) per side, head on; each hero uses its rallying cry once three of its soldiers are in melee contact. Sides mirrored. Value left at wood 0.7. Peak = a side\'s best 5-second window of damage divided by its average 5 seconds of the fight (1.0 = perfectly even; higher = burstier).\n');
+  say('| match-up | first wins | value left (first / second) | damage peak (first / second) |');
+  say('|---|---|---|---|');
+  for (const [a, b] of [['crown', 'myr'], ['crown', 'wild'], ['myr', 'wild']] as Array<[FactionId, FactionId]>) {
+    const rs = SEEDS.flatMap((sd) => [clash(a, b, sd, false), clash(a, b, sd, true)]);
+    say(`| ${a} vs ${b}, cries at contact | ${rs.filter((r) => r.a > r.b).length}/${rs.length} | ${pct(avg(rs.map((r) => r.a)))} / ${pct(avg(rs.map((r) => r.b)))} | ${avg(rs.map((r) => r.burstA)).toFixed(2)} / ${avg(rs.map((r) => r.burstB)).toFixed(2)} |`);
+  }
+  for (const [lab, a, b, noCry, punish] of [
+    ['crown vs myr, Myrclan never cries', 'crown', 'myr', 'myr', ''],
+    ['crown vs myr, Crown saves its cry for the winded window', 'crown', 'myr', '', 'crown'],
+    ['myr vs wild, Myrclan never cries', 'myr', 'wild', 'myr', ''],
+  ] as Array<[string, FactionId, FactionId, string, string]>) {
+    const rs = SEEDS.flatMap((sd) => [clash(a, b, sd, false, noCry, punish), clash(a, b, sd, true, noCry, punish)]);
+    say(`| ${lab} | ${rs.filter((r) => r.a > r.b).length}/${rs.length} | ${pct(avg(rs.map((r) => r.a)))} / ${pct(avg(rs.map((r) => r.b)))} | ${avg(rs.map((r) => r.burstA)).toFixed(2)} / ${avg(rs.map((r) => r.burstB)).toFixed(2)} |`);
+  }
   say('');
 }
 

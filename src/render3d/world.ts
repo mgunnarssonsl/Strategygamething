@@ -764,6 +764,11 @@ export class World3D {
         if (fx === 'rally') {
           this.burst(e.x, 0.6, e.y, 36, '#ff9a3a', 4.5, now);
           this.addWave(e.x, e.y, now, '#ffb43a', def.radius ?? 4, 0.8);
+        } else if (fx === 'frenzy') {
+          // A blood-red bellow: a fast, hard shock wave, sparks thrown high.
+          this.burst(e.x, 0.8, e.y, 48, '#ff3a2a', 5.5, now);
+          this.addWave(e.x, e.y, now, '#ff4a2a', def.radius ?? 4, 0.45);
+          this.addColumn(e.x, e.y, now, '#ff5a3a', 1.2);
         }
         else if (fx === 'area' || fx === 'burn') {
           const color = fx === 'burn' ? '#ff7a2a' : '#c8a070';
@@ -1817,7 +1822,7 @@ export class World3D {
   }
 }
 
-const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar', string> = { winded: '#9a9a8a', briar: '#8fbf5a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
+const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar' | 'frenzy', string> = { winded: '#9a9a8a', briar: '#8fbf5a', frenzy: '#ff3a2a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
 
 function attacking(u: Unit): boolean {
   const t = u.order?.type;
