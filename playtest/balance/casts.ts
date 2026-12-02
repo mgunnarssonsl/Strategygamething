@@ -1,4 +1,4 @@
-// How often and when heroes use each ability in AI matches (and the hero's level at the time).
+// How often and when AI heroes use each ability, and units each skill, in AI matches.
 //   MATCH=crown-myr MAPS=vales,river SEEDS=3 npx vite-node playtest/balance/casts.ts
 import { ComputerPlayer } from '../../src/ai/computer';
 import type { StyleId } from '../../src/ai/profile';
@@ -22,8 +22,8 @@ for (const map of maps) for (const style of styles) for (const seed of seeds) fo
     g.step();
     for (const a of ais) a.update(g);
     for (const e of g.drainEvents()) {
-      if (e.type !== 'cast') continue;
-      const k = `${f[e.player]} ${e.ability}`;
+      if (e.type !== 'cast' && !(e.type === 'skill' && e.phase === 'fire')) continue;
+      const k = e.type === 'cast' ? `${f[e.player]} ${e.ability}` : `${f[e.player]} skill:${e.skill}`;
       const s = stats.get(k) ?? { n: 0, first: [], games: 0 };
       s.n++;
       if (!seen.has(k)) {

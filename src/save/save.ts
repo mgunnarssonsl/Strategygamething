@@ -18,7 +18,7 @@ import type { GameState } from '../sim/types';
 import type { ReplayLog } from '../replay/replay';
 
 export const SAVE_FORMAT = 'ironvale-save';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** The match settings a save was started with (same shape as the start screen's). */
 export interface SavedMatch {
@@ -103,6 +103,16 @@ const MIGRATIONS: Record<number, (save: Record<string, unknown>) => Record<strin
       e.fought ??= -1e9;
       e.momentum ??= 0;
     }
+    return save;
+  },
+  // 6 -> 7: Briar Slingers lost their on-hit thorns (they lay a Briar Patch instead): drop any
+  // thorn slow still on a unit or a stone in flight.
+  6: (save) => {
+    const state = save.state as { entities?: Record<string, Record<string, unknown>>; projectiles?: Array<Record<string, unknown>> } | undefined;
+    for (const e of Object.values(state?.entities ?? {})) {
+      if (e.kind === 'unit' && Array.isArray(e.buffs)) e.buffs = (e.buffs as Array<{ kind: string }>).filter((b) => b.kind !== 'briar');
+    }
+    for (const p of state?.projectiles ?? []) delete p.slow;
     return save;
   },
 };

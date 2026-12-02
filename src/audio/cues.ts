@@ -167,7 +167,7 @@ export function eventCues(events: GameEvent[], ctx: CueContext): CueHit[] {
         const sk = e.skill;
         if (sk === 'aim') at(e.phase === 'start' ? 'aimClick' : 'musket', e.x, e.y);
         else if ((sk === 'charge' || sk === 'leap' || sk === 'pounce') && e.phase === 'start') at('growl', e.x, e.y);
-        else if (sk === 'shift' || sk === 'root' || sk === 'barkshield') at('shimmer', e.x, e.y);
+        else if (sk === 'shift' || sk === 'root' || sk === 'barkshield' || sk === 'briarpatch') at('shimmer', e.x, e.y);
         else if (sk === 'stance') at('clash', e.x, e.y);
         break;
       }

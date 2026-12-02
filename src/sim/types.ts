@@ -92,7 +92,7 @@ export interface HeroState {
  */
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */
-  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar' | 'frenzy';
+  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy';
   until: number;
   amount: number;
 }
@@ -373,7 +373,7 @@ export interface Dash {
  */
 export interface Zone {
   id: number;
-  kind: 'trap' | 'mist' | 'bog' | 'spirits';
+  kind: 'trap' | 'mist' | 'bog' | 'spirits' | 'briar';
   owner: number;
   /** The hero that made it (its kills and experience). */
   sourceId: number;
@@ -407,8 +407,6 @@ export interface Projectile {
   attackType: AttackType;
   /** Stun applied on hit, in ticks. */
   stun: number;
-  /** Briar Slinger thorns: slow share applied on hit (absent or 0 for none). */
-  slow?: number;
   /**
    * Area damage radius. A projectile with splash flies to a fixed ground
    * point (where the target stood at launch) instead of homing.

@@ -3,7 +3,7 @@
 // and answers picking queries for the input layer.
 
 import { mountFor } from '../sim/elite';
-import { primed, winded } from '../sim/myrclan';
+import { primed, trapVisible, winded } from '../sim/myrclan';
 import { UNIT_SIZE } from './rig';
 import { woodCarry } from '../sim/tech';
 import { teamColor } from '../ui/view';
@@ -821,6 +821,12 @@ export class World3D {
             break;
           case 'mount':
             this.burst(e.x, 0.6, e.y, 8, '#f0d27a', 1.0, now);
+            break;
+          case 'briarpatch':
+            // Seeds burst into a thicket at the spot.
+            this.burst(e.x, 0.3, e.y, 30, '#5f8a2a', 2.4, now);
+            this.burst(e.x, 0.6, e.y, 10, '#c8e06a', 1.2, now);
+            this.addWave(e.x, e.y, now, '#7aa83a', CONFIG.skills.briarpatch.radius, 0.6);
             break;
         }
       } else if (e.type === 'rankUp') {
@@ -1695,6 +1701,18 @@ export class World3D {
       if (!u.buffs.length || !this.perceived(u)) continue;
       for (const b of u.buffs) ringFor(u, BUFF_COLORS[b.kind], 0.6, b.kind === 'cry' ? 1.25 : 1.45);
     }
+    // Ground zones (Briar Patch, Bog Field, Healing Mist, ancestor spirits, and traps their owner
+    // or a nearby enemy can see): a ring at their edge, with a few motes drifting inside.
+    for (const z of this.game.state.zones) {
+      if (z.kind === 'trap' ? !trapVisible(this.game, z, client.player) : !this.game.vision.isVisible(client.player, Math.floor(z.x), Math.floor(z.y))) continue;
+      const color = ZONE_COLORS[z.kind];
+      wanted.push({ x: z.x, y: z.y, r: z.radius, color, opacity: 0.7 });
+      wanted.push({ x: z.x, y: z.y, r: z.radius * 0.6, color, opacity: 0.35 });
+      if (z.kind !== 'trap' && Math.random() < 0.25) {
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * z.radius;
+        this.burst(z.x + Math.cos(a) * d, 0.15, z.y + Math.sin(a) * d, 1, color, 0.4, now);
+      }
+    }
     if (client.hoverId && !client.selected.includes(client.hoverId)) {
       const e = this.game.get(client.hoverId);
       if (e) ringFor(e, RING_COLORS.hover, 0.45);
@@ -1822,7 +1840,8 @@ export class World3D {
   }
 }
 
-const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'briar' | 'frenzy', string> = { winded: '#9a9a8a', briar: '#8fbf5a', frenzy: '#ff3a2a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
+const ZONE_COLORS: Record<'trap' | 'mist' | 'bog' | 'spirits' | 'briar', string> = { briar: '#7aa83a', bog: '#5a6a3a', mist: '#7dff8a', spirits: '#9ad8ff', trap: '#c08040' };
+const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy', string> = { winded: '#9a9a8a', frenzy: '#ff3a2a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
 
 function attacking(u: Unit): boolean {
   const t = u.order?.type;

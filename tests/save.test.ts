@@ -147,6 +147,22 @@ describe('incompatible or damaged saves are refused with a reason', () => {
     expect(g.buildings().every((b) => b.grows === false)).toBe(true);
   }, 30_000);
 
+  it('a version-6 save drops the old on-hit Briar thorns and still plays', () => {
+    const s = good() as unknown as Record<string, any>;
+    s.version = 6;
+    const unit = (Object.values(s.state.entities) as Array<Record<string, any>>).find((e) => e.kind === 'unit')!;
+    unit.buffs = [{ kind: 'briar', until: 1e9, amount: 0.15 }, { kind: 'slow', until: 1e9, amount: 0.3 }];
+    s.state.projectiles = [...(s.state.projectiles ?? []), { id: 999999, owner: 0, sourceId: -1, targetId: unit.id, x: 1, y: 1, px: 1, py: 1, speed: 12, damage: 1, kind: 'arrow', attackType: 'pierce', stun: 0, splash: 0, tx: 1, ty: 1, slow: 0.15 }];
+    const r = parseSave(JSON.stringify(s));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const st = r.save.state as unknown as Record<string, any>;
+    expect(st.entities[unit.id].buffs.map((b: { kind: string }) => b.kind)).toEqual(['slow']);
+    expect(st.projectiles.every((p: Record<string, unknown>) => !('slow' in p))).toBe(true);
+    const g = Game.restore(r.save.state, r.save.pending, r.save.visible);
+    for (let t = 0; t < 40; t++) g.step();
+  });
+
   it('the current version loads, with its format and version stamped', () => {
     const r = parseSave(JSON.stringify(good()));
     expect(r.ok).toBe(true);

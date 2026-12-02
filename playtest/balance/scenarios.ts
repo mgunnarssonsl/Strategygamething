@@ -350,35 +350,41 @@ if (want('rhythm')) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Thornwild control: 3 Slingers kite 3 chasing melee units on a long field: they stand and shoot,
-// and step 3 tiles back whenever a chaser gets within 3.5 tiles. Thorns on or off.
-function kite(enemy: UnitType, briarOn: boolean, seed: number) {
-  return withConfig([[CONFIG.wild, 'briarSlow', briarOn ? CONFIG.wild.briarSlow : 0]], () => {
-    const g = arena('wild', enemy === 'guard' ? 'crown' : 'myr', 200, 30);
-    const s = place(g, 0, Array(3).fill('slinger'), 20, 13, 1, seed);
-    const m = place(g, 1, Array(3).fill(enemy), 13, 13, 1, seed);
-    g.issue({ type: 'attackMove', player: 1, units: ids(m), x: 198, y: 14 });
-    for (let t = 0; t < 20 * 40; t++) {
-      if (t % 5 === 0)
-        for (const u of alive(g, s)) {
-          const near = alive(g, m).some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 3.5);
-          if (near && u.order?.type !== 'move') g.issue({ type: 'move', player: 0, units: [u.id], x: Math.min(198, u.x + 3), y: u.y });
-          else if (!near && u.order?.type !== 'hold' && (u.order?.type !== 'move' || u.move?.state !== 'moving')) g.issue({ type: 'hold', player: 0, units: [u.id] });
-        }
-      g.step();
-    }
-    return { slingers: left(g, s), melee: left(g, m) };
-  });
+// Thornwild retreat under pursuit: the armies fight for 8 s, then Thornwild withdraws straight
+// back while the enemy chases for 15 s. Without a patch, or with the Slingers laying Briar Patches
+// across the chase as they turn (the skill's job). How much does Thornwild lose on the way out?
+function retreat(enemy: FactionId, patch: boolean, seed: number) {
+  const g = arena('wild', enemy, 140, 30);
+  const W: UnitType[] = ['thornguard', 'thornguard', 'thornguard', 'slinger', 'slinger', 'slinger', 'thornguard'];
+  const E: UnitType[] = enemy === 'crown' ? ['guard', 'guard', 'guard', 'archer', 'archer', 'archer'] : ['boarguard', 'boarguard', 'boarguard', 'gnoll', 'gnoll', 'gnoll'];
+  const w = place(g, 0, W, 104, 13, 3, seed, true), e = place(g, 1, E, 92, 13, 3, seed);
+  g.issue({ type: 'attackMove', player: 0, units: ids(w), x: 60, y: 14 });
+  g.issue({ type: 'attackMove', player: 1, units: ids(e), x: 138, y: 14 });
+  run(g, 20 * 3); // close in
+  run(g, 20 * 8, gone(g, w, e));
+  const before = left(g, w, 0.7), alive0 = alive(g, w).length;
+  const foes = alive(g, e);
+  const fx = foes.reduce((s, u) => s + u.x, 0) / Math.max(1, foes.length), fy = foes.reduce((s, u) => s + u.y, 0) / Math.max(1, foes.length);
+  for (const u of alive(g, w)) {
+    if (patch && u.type === 'slinger') {
+      // Each Slinger seeds a patch just in front of the chasers, then runs.
+      g.issue({ type: 'skill', player: 0, units: [u.id], skill: 'briarpatch', targetId: -1, x: fx + 1.5, y: fy + ((u.id % 3) - 1) * 1.5 });
+      g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14, queued: true });
+    } else g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14 });
+  }
+  g.issue({ type: 'attackMove', player: 1, units: ids(foes), x: 138, y: 14 });
+  run(g, 20 * 15, () => !alive(g, w).length);
+  return { lost: before - left(g, w, 0.7), unitsLost: alive0 - alive(g, w).length, zones: g.state.zones.length };
 }
-if (want('kite')) {
-  say('## Thornwild control: Briar Slingers kiting melee\n');
-  say('3 Slingers stand and shoot, stepping 3 tiles back whenever a chaser is within 3.5 tiles; 40 s on a long field. Thorns on and off.\n');
-  say('| chasers | thorns | Slinger value left | chaser value left |');
+if (want('retreat')) {
+  say('## Thornwild control: withdrawing under pursuit\n');
+  say('7 Thornwild fight 6 enemy line + ranged for 8 s, then withdraw straight back for 15 s while the enemy chases; with or without the three Slingers laying Briar Patches across the chase as they turn. Value lost during the withdrawal (share of Thornwild cost, wood 0.7) and units lost on the way out.\n');
+  say('| enemy | Briar Patches | value lost withdrawing | units lost withdrawing |');
   say('|---|---|---|---|');
-  for (const enemy of ['guard', 'boarguard'] as UnitType[])
-    for (const b of [true, false]) {
-      const rs = SEEDS.map((sd) => kite(enemy, b, sd));
-      say(`| 3 ${enemy} | ${b ? 'on' : 'off'} | ${pct(avg(rs.map((r) => r.slingers)))} | ${pct(avg(rs.map((r) => r.melee)))} |`);
+  for (const enemy of ['crown', 'myr'] as FactionId[])
+    for (const patch of [false, true]) {
+      const rs = SEEDS.map((sd) => retreat(enemy, patch, sd));
+      say(`| ${enemy} | ${patch ? 'laid' : 'none'} | ${pct(avg(rs.map((r) => r.lost)))} | ${f1(avg(rs.map((r) => r.unitsLost)))} |`);
     }
   say('');
 }

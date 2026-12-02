@@ -343,10 +343,8 @@ export function updateCombat(game: Game, units: Unit[]): void {
     const gore = primed(u) && t.kind === 'unit';
     u.momentum = 0;
     const damage = attackDamage(game, u) * versusBonus(u, t) * (gore ? CONFIG.myr.gore.damage : 1);
-    if (def.projectileSpeed > 0) {
-      launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
-      if (u.type === 'slinger' && t.kind === 'unit') game.state.projectiles[game.state.projectiles.length - 1].slow = CONFIG.wild.briarSlow;
-    } else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type, splash: def.splash, gore });
+    if (def.projectileSpeed > 0) launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
+    else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type, splash: def.splash, gore });
   }
 
   for (const b of game.buildings()) {
@@ -376,16 +374,6 @@ export function updateCombat(game: Game, units: Unit[]): void {
     if (b.splash > 0 && a && t.kind === 'unit') cleave(game, a, t, b.damage, b.type, b.splash);
   }
   for (const land of landings) land();
-}
-
-/** Briar thorns: a short drag on movement only (not attacks), refreshed by each hit, never stacking. */
-function briar(game: Game, t: Unit, amount: number): void {
-  const until = game.state.tick + secondsToTicks(CONFIG.wild.briarSeconds);
-  const cur = t.buffs.find((b) => b.kind === 'briar');
-  if (cur) {
-    cur.until = Math.max(cur.until, until);
-    cur.amount = Math.max(cur.amount, amount);
-  } else t.buffs.push({ kind: 'briar', until, amount });
 }
 
 function towerGap(b: Building, t: Target): number {
@@ -483,7 +471,6 @@ function updateProjectiles(game: Game): Array<() => void> {
           t.swing = 0;
         }
         dealDamage(game, p.sourceId, p.owner, t, p.damage, p.attackType);
-        if (p.slow && t.kind === 'unit' && game.state.entities[t.id]) briar(game, t, p.slow);
       });
       continue;
     }

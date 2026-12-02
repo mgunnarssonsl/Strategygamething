@@ -1227,6 +1227,17 @@ export class ComputerPlayer {
         continue;
       }
       if (u.type === 'lizardrider' && near.length >= 2 && use(u, 'tailsweep', -1)) continue;
+      if (u.type === 'slinger') {
+        // Briar Patch across the chase: two or more melee enemies closing on this Slinger
+        // (a pursuit, or a melee push into the back line). Laid on them.
+        const chasers = foes.filter((f) => CONFIG.units[f.type].attack.range < 1.5 && !isWorker(f.type) && dist(f, u) < CONFIG.ai.briarRange);
+        if (chasers.length >= 2) {
+          const cx = chasers.reduce((s, f) => s + f.x, 0) / chasers.length;
+          const cy = chasers.reduce((s, f) => s + f.y, 0) / chasers.length;
+          if (dist({ x: cx, y: cy }, u) <= CONFIG.skills.briarpatch.range && use(u, 'briarpatch', -1, cx, cy)) continue;
+        }
+        continue;
+      }
       if (u.type === 'shifter' || u.type === 'panther') {
         // Panther to cross the map and chase, warrior to hold a fight.
         const fighting = near.length > 0;

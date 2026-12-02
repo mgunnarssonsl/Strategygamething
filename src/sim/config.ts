@@ -1395,6 +1395,7 @@ export const CONFIG = {
     root: { name: 'Rootbind', units: ['shifter'], hotkey: 'Q', target: 'enemy', range: 4.5, cooldown: 14, damage: 15, seconds: 2.5, desc: 'Roots burst up around one enemy: it cannot move for 2.5 seconds (it can still fight).' },
     pounce: { name: 'Pounce', units: ['panther'], hotkey: 'Q', target: 'enemy', range: 5, cooldown: 10, speed: 11, damage: 35, desc: 'Springs at an enemy along open ground and mauls it.' },
     brace: { name: 'Brace', units: ['tusksentinel'], hotkey: 'Q', target: 'none', range: 0, cooldown: 2, frontTaken: 0.35, arc: 1.2, speed: 0.35, attackSlow: 0.2, desc: 'Toggle: plant the tusk shield. Blows and missiles from the front (the lit arc) do 35% damage, but it moves and strikes slowly and is open from the flanks and rear.' },
+    briarpatch: { name: 'Briar Patch', units: ['slinger'], hotkey: 'Q', target: 'point', range: 6, cooldown: 20, radius: 2.2, seconds: 7, slow: 0.45, desc: 'Flings a cluster of thorn seeds: a briar patch springs up for 7 seconds, and enemies inside move and strike much more slowly. Lay it across a chase or a choke.' },
     tailsweep: { name: 'Tail Sweep', units: ['lizardrider'], hotkey: 'Q', target: 'none', range: 0, cooldown: 14, damage: 35, radius: 1.7, push: 1, desc: 'The lizard whips its armored tail around: every enemy close by is hurt and knocked back.' },
     shift: { name: 'Shift Form', units: ['shifter', 'panther'], hotkey: 'W', target: 'none', range: 0, cooldown: 10, seconds: 1.5, desc: 'Takes 1.5 seconds to change between bark-armored warrior and swift panther. Health and cooldowns carry over.' },
   },
@@ -1515,9 +1516,6 @@ export const CONFIG = {
     unitRegen: 1.0,
     /** ...plus this share of its maximum health per second. */
     unitRegenShare: 0.003,
-    /** Briar Slinger thorns slow what they hit (movement only) by this share for this long. */
-    briarSlow: 0.15,
-    briarSeconds: 1.5,
     /** The same for buildings (also while growing). */
     buildingRegen: 2,
     regenDelay: 8,
@@ -2645,6 +2643,8 @@ export const CONFIG = {
     /** Myrclan: Warcry once this many soldiers are within frenzyContact tiles of an enemy. */
     frenzyEngaged: 3,
     frenzyContact: 2,
+    /** Thornwild: Slingers seed a Briar Patch on two or more melee enemies this close. */
+    briarRange: 4,
     /** Any faction: cavalry runs down fleeing enemies below this share of health, this close. */
     pursueShare: 0.35,
     pursueRange: 7,

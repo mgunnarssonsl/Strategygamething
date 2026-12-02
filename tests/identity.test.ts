@@ -104,27 +104,28 @@ describe('Thornwild rhythm', () => {
     expect(s.hp).toBeGreaterThan(100 + (W.unitRegen + W.unitRegenShare * s.maxHp) * 8);
   });
 
-  it('Briar thorns slow movement (not attacks) briefly, refresh rather than stack, and sit beside other slows', () => {
+  it('a Briar Patch slows enemies inside it (moving and striking), not outside, and withers away', () => {
     const g = emptyGame(40, 20);
     g.player(0).faction = 'wild';
     g.player(1).faction = 'crown';
     const s = g.addUnit('slinger', 0, 10.5, 10.5);
-    const t = g.addUnit('guard', 1, 14.5, 10.5);
-    g.issue({ type: 'hold', player: 1, units: [t.id] });
-    g.issue({ type: 'hold', player: 0, units: [s.id] });
-    runUntil(g, () => t.hp < t.maxHp, 20 * 5);
-    expect(t.buffs.filter((b) => b.kind === 'briar').map((b) => b.amount)).toEqual([W.briarSlow]);
-    expect(moveSpeed(t)).toBeCloseTo(CONFIG.units.guard.speed * (1 - W.briarSlow), 5);
-    expect(t.buffs.some((b) => b.kind === 'slow')).toBe(false); // attacks are not slowed
-    const hp = t.hp;
-    runUntil(g, () => t.hp < hp, 20 * 5);
-    expect(t.buffs.filter((b) => b.kind === 'briar').length).toBe(1);
-    // With a hero's slow on top, both apply to movement.
-    t.buffs.push({ kind: 'slow', until: g.state.tick + 200, amount: 0.5 });
-    expect(moveSpeed(t)).toBeCloseTo(CONFIG.units.guard.speed * 0.5 * (1 - W.briarSlow), 5);
-    g.issue({ type: 'move', player: 0, units: [s.id], x: 2, y: 10.5 });
-    run(g, secondsToTicks(W.briarSeconds) + 20);
-    expect(t.buffs.some((b) => b.kind === 'briar')).toBe(false);
+    const inside = g.addUnit('guard', 1, 14.5, 10.5);
+    const outside = g.addUnit('guard', 1, 14.5, 16.5);
+    for (const u of [inside, outside]) g.issue({ type: 'hold', player: 1, units: [u.id] });
+    const B = CONFIG.skills.briarpatch;
+    g.issue({ type: 'skill', player: 0, units: [s.id], skill: 'briarpatch', targetId: -1, x: 14.5, y: 10.5 });
+    run(g, 10);
+    expect(g.state.zones.some((z) => z.kind === 'briar')).toBe(true);
+    expect(inside.buffs.find((b) => b.kind === 'slow')?.amount).toBe(B.slow);
+    expect(moveSpeed(inside)).toBeCloseTo(CONFIG.units.guard.speed * (1 - B.slow), 5);
+    expect(outside.buffs.some((b) => b.kind === 'slow')).toBe(false);
+    // On cooldown: a second patch is refused.
+    g.issue({ type: 'skill', player: 0, units: [s.id], skill: 'briarpatch', targetId: -1, x: 14.5, y: 16.5 });
+    run(g, 2);
+    expect(g.state.zones.filter((z) => z.kind === 'briar')).toHaveLength(1);
+    run(g, secondsToTicks(B.seconds) + 20);
+    expect(g.state.zones.some((z) => z.kind === 'briar')).toBe(false);
+    expect(inside.buffs.some((b) => b.kind === 'slow')).toBe(false);
   });
 });
 

@@ -93,7 +93,7 @@ export function unitStatus(game: Game, u: Unit): string {
   }
 }
 
-const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', briar: 'Briar thorns', frenzy: 'Frenzy' } as const;
+const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', frenzy: 'Frenzy' } as const;
 
 interface ActionDef {
   id: Action;
@@ -147,7 +147,7 @@ const BUILD_TIPS: Record<BuildingType, string> = {
 const TRAIN_TIPS: Record<UnitType, string> = {
   tender: 'Tender: gathers gold and wood and plants buildings, which then grow on their own while the Tender goes back to work. Wood is harvested without felling the tree, but more slowly.',
   thornguard: 'Thornguard: cheap, armoured melee infantry. Regrows damage when out of combat. Beats Stag Riders and Lancers.',
-  slinger: 'Briar Slinger: ranged; flings thorns 6 tiles that briefly slow what they hit (not its attacks). Shreds lightly armoured units. Needs a Sap Lodge.',
+  slinger: 'Briar Slinger: ranged; flings thorns 6 tiles. Shreds lightly armoured units. Briar Patch (Q): a thorn patch that slows enemies inside, to cover a retreat or hold a choke. Needs a Sap Lodge.',
   fox: 'Fox Scout: fast and sharp-eyed, cheap. It does not pick fights.',
   stagrider: 'Stag Rider: fast cavalry that runs down Slingers, Archers, healers and siege; loses to Thornguards and Guards.',
   mender: 'Mender: support. Heals the most wounded nearby ally on its own while it has mana.',

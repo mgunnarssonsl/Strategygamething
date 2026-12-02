@@ -192,7 +192,7 @@ function addZone(game: Game, z: Omit<Zone, 'id' | 'start'>): void {
   game.state.zones.push({ ...z, id: game.state.nextId++, start: game.state.tick });
 }
 
-/** Per tick: zones pulse once a second (bog slows continuously); traps wait for prey; expired ones go. */
+/** Per tick: zones pulse once a second (bog and briar slow continuously); traps wait for prey; expired ones go. */
 export function updateZones(game: Game): void {
   const st = game.state;
   if (!st.zones.length) return;
@@ -213,7 +213,7 @@ export function updateZones(game: Game): void {
       fired.push(z);
       continue;
     }
-    if (z.kind === 'bog') {
+    if (z.kind === 'bog' || z.kind === 'briar') {
       if ((tick - z.start) % 5 !== 0) continue;
       for (const e of game.units()) {
         if (!isEnemy(game, z.owner, e.owner) || !targetable(e) || len(e.x - z.x, e.y - z.y) > z.radius) continue;

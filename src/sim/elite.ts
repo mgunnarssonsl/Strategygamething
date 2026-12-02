@@ -510,6 +510,15 @@ export function updateSkill(game: Game, u: Unit, o: SkillOrder): void {
     case 'pounce':
       startDash(game, u, o.skill, at!.x, at!.y, t ? t.id : -1);
       return;
+    case 'briarpatch': {
+      // Thornwild's Briar Patch: a timed ground zone that slows enemies inside (like the bog).
+      const b = CONFIG.skills.briarpatch;
+      u.ready.briarpatch = tick + secondsToTicks(b.cooldown);
+      game.state.zones.push({ id: game.state.nextId++, kind: 'briar', owner: u.owner, sourceId: u.id, x: at!.x, y: at!.y, radius: b.radius, start: tick, until: tick + secondsToTicks(b.seconds), power: 0, hold: 0, slow: b.slow, cap: 0 });
+      game.emit({ type: 'skill', player: u.owner, id: u.id, skill: 'briarpatch', phase: 'fire', targetId: -1, x: at!.x, y: at!.y });
+      u.order = null;
+      return;
+    }
     case 'tailsweep':
       u.ready.tailsweep = tick + secondsToTicks(CONFIG.skills.tailsweep.cooldown);
       tailSweep(game, u);
