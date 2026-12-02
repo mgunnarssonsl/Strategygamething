@@ -1,7 +1,7 @@
 # Balance report
 
-Status: **work in progress.** The faction-identity task is not complete: Myrclan's burst identity
-is weak, shields do not measurably counter the charge, and Briar thorns do not deliver control.
+Status: **work in progress.** The faction-identity task is not complete: shields do not measurably
+counter the charge, and Briar thorns do not deliver control (Myrclan's burst: section 8).
 See section 6 for what the evidence does and does not support.
 
 All numbers come from the tools in this folder (see README.md) and the committed results:
@@ -11,6 +11,7 @@ All numbers come from the tools in this folder (see README.md) and the committed
 | `results/base-533e318/` | `533e318` | identity pass + own-half expansion fix (the starting point here) |
 | `results/ai-096d24b/` | `096d24b` | + AI economy fixes (staffing, gold-capped expansion); no unit or faction numbers changed |
 | `results/bg16-75eef8d/` | `75eef8d` | + Boar Guard damage 14 -> 16 (only Myrclan matchups rerun; Crown vs Thornwild has no Boar Guards and is deterministic, so its `ai-096d24b` results stand) |
+| `results/burst-c10f97f/` | `c10f97f` | + Warcry redesigned as a short frenzy with a winded price; Gnoll damage 15 -> 17 (Myrclan matchups rerun) |
 
 Settings for both tournaments: all three matchups; maps Twin Vales, Rivercross, Highland Crown;
 AI styles balanced, raider, expander, warden; seeds 3, 4, 5; every game played twice with the
@@ -31,6 +32,8 @@ Share = first-named faction's share of decided games, with 95% interval.
 | Thornwild vs Myrclan | ai | 72 | 40-32-0 | 56% (44-66) | 15-9 | 9-15 | 16-8 | 19-17 / 21-15 |
 | Crown vs Myrclan | bg16 | 72 | 44-28-0 | 61% (50-72) | 15-9 | 15-9 | 14-10 | 21-15 / 23-13 |
 | Thornwild vs Myrclan | bg16 | 72 | 33-37-2 | 47% (36-59) | 12-10-2 | 7-17 | 14-10 | 15-20-1 / 18-17-1 |
+| Crown vs Myrclan | burst | 72 | 43-29-0 | 60% (48-70) | 13-11 | 18-6 | 12-12 | 25-11 / 18-18 |
+| Thornwild vs Myrclan | burst | 72 | 32-39-1 | 45% (34-57) | 11-12-1 | 8-16 | 13-11 | 16-19-1 / 16-20 |
 
 Game lengths (ai run, median 15.2-15.4 min): Crown beats Myrclan 19-1 in games under 14 minutes
 and 27-17 between 14 and 20; few games reach 20 minutes (16 of 216), so long-game results are
@@ -123,7 +126,7 @@ Balance change made in this round, and why:
 | Crown: rewards protecting ranged units | implemented | 3 Boar Riders kill all 4 exposed Archers; with 3 Guards in front all 4 survive and the riders die |
 | Crown: reliable sustained damage, less explosive | implemented | even damage profile: 19% of 30 s damage in the first 6 s (even = 20%) |
 | Crown: vulnerable to flanking, exposed support, repositioning | partly | exposed Archers die; flanking itself is not measured, and Crown still wins most equal-cost head-on fights (all against Thornwild; against Myrclan the ranged and melee mixes, but not cavalry or elite) |
-| Myrclan: violent attacks, short decisive bursts | **weak** | army front-loads only slightly: 21% in the first 6 s (19% with Gore off), though it now has the highest sustained damage (106/s vs Crown 100); Myrclan still loses most short AI games to Crown (6-20) |
+| Myrclan: violent attacks, short decisive bursts | implemented (burst round, `c10f97f`) | see section 8: in the early clash Myrclan's damage peak is 2.76 with the Warcry and 1.99 without, and using it at contact turns a 12/12 Crown win into 8/12; in AI play Myrclan wins 19 of 26 short games against Thornwild, and its short-game record against Crown improved from 6-20 to 8-15 (still behind) |
 | Myrclan: committed attacks with punishable recovery | implemented | countering riders while winded leaves them 27-29% of their value, against 37% if the counter waits out the window, 56-61% if the Crown only holds (16 s horizon) |
 | Myrclan: shields as readable counterplay to the charge | **no measurable effect** | braced vs unbraced Sentinels change rider losses by 2-5 points |
 | Myrclan: roles kept (Boar Guard frontline and cavalry counter, fragile Gnolls, slow unarmored Ogres) | implemented | unit stats; Myrclan wins all equal-cost cavalry fights against Crown (5-6/6) |
@@ -133,6 +136,42 @@ Balance change made in this round, and why:
 | Thornwild: regeneration does not trivialize active combat | implemented | regrowth waits 8 s after being hurt or attacking (unit tests) |
 | Thornwild: control enabling retreats and positioning | **not delivered by Briar thorns** | kiting Slingers keep 22% of their value without thorns, 25% with (36% vs 39% against Boar Guards); even a 45% slow only reaches 27%. Rootbind, Bark Shield and hero roots exist but are not yet measured |
 | Thornwild: lower immediate durability, less explosive | implemented, possibly too far | loses nearly every equal-cost head-on fight against both factions at either wood price; it wins AI matches through economy and army size, not fights |
+
+## 8. Round: Myrclan burst (`c10f97f`)
+
+Diagnosis (`armymix.ts`, 24 games): until minute 8, when most short games are decided, Myrclan
+fields only Boar Guards, Gnolls and the Chieftain; Boar Riders (Gore) and Minotaurs arrive from
+minute 10. So the burst identity existed only at tier II. The Chieftain's Warcry, the one
+offensive tool every early army had, was an exact copy of the Crown's Battle Cry (and of
+Thornwild's Wild Howl): +15/25/35% damage for 12 s.
+
+| change | before | after | why |
+|---|---|---|---|
+| Warcry | +15/25/35% damage, 12 s, no cost after | +50/65/80% damage, 5 s, then every affected unit is winded for 3 s (slower, -2 armor, slower attacks) | a commit button: a short violent surge with a punishable recovery; Battle Cry stays the steady Crown version |
+| AI Warcry timing | on sight of enemies (like every rally) | once three of its soldiers are in melee contact | a 5 s surge spent before contact is wasted |
+| Gnoll | 15 damage (9.4/s), 220 health | 17 damage (10.6/s), 220 health | a "fragile damage dealer" that dealt less than an Archer (10/s, 300 health); 18 overshot (Myrclan won the early clash 10/12), 16 left Crown at 11/12 |
+
+Early clash (`scenarios.ts`, 12 runs: 5 line infantry, 4 ranged and the level-2 frontline hero per
+side, equal cost, heroes cry once three soldiers are in contact). Peak = best 5 s of damage over
+the average 5 s.
+
+| setup | Crown wins | value left Crown / Myrclan | damage peak Crown / Myrclan |
+|---|---|---|---|
+| before (Battle Cry clone, Gnoll 15) | 12/12 | 28% / 0% | (not measured with peak) |
+| after, both cry at contact | 8/12 | 7% / 5% | 2.55 / 2.76 |
+| after, Myrclan never cries | 12/12 | 19% / 0% | 2.19 / 1.99 |
+| after, Crown saves its cry for the winded window | 6/12 | 6% / 4% | 2.39 / 2.68 |
+
+The AI uses the Warcry in 21 of 24 games, first at about minute 6 (`casts-crown-myr.txt`).
+
+What it supports: Myrclan now has a front-loaded commit that decides close fights, and using it
+well matters (12/12 -> 8/12). Not supported: that the winded window is a useful target for the
+Crown to time its own cry against (saving the cry did slightly worse than casting at contact);
+the recovery is felt as lost damage and armor during the scrum, not as a separate punish moment.
+AI matches: Crown vs Myrclan 60% (48-70), essentially unchanged overall; short games better for
+Myrclan (8-15, was 6-20); Thornwild vs Myrclan 45% (Myrclan 19-7 in short games, Thornwild ahead
+in the few long ones). Visual: `playtest/tmp/shots/warcry.png` (not committed) shows the cast,
+the frenzy rings and the winded rings.
 
 ## 7. Limitations
 

@@ -10,6 +10,9 @@ settings and seeds give the same games.
 | `summarize.py <dir> [--econ]` | Markdown summary: overall, per map, per style, per starting seat and per game length, with 95% Wilson intervals on win shares; `--econ` adds per-map economy and army tables. |
 | `economy.ts` | Undisturbed economy: one AI builds up without fighting (it never attacks; the opponent is idle). Shows whether each faction's economy is viable on each map, apart from fights. |
 | `staffing.ts` | Which gold mines each AI works, minute by minute (finds mines left idle). |
+| `armymix.ts` | What each faction fields, by minute, in AI matches. |
+| `casts.ts` | How often and when the AI heroes use each ability. |
+| `keeploss.ts` | Who destroys Keeps before they finish (enemy or neutral camp). |
 | `scenarios.ts` | Controlled combat scenarios for the faction identities, with ablations (a mechanic switched off) where a mechanic is claimed to cause an effect. |
 
 ## Running

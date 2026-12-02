@@ -1,0 +1,12 @@
+24 games, first 14 minutes
+crown cry                used in 22/24 games, 2.7 casts/game, first at 6.8 min
+crown hammer             used in 24/24 games, 6.0 casts/game, first at 4.9 min
+crown mark               used in 6/24 games, 1.1 casts/game, first at 10.3 min
+crown mend               used in 16/24 games, 2.0 casts/game, first at 9.2 min
+crown volley             used in 13/24 games, 1.9 casts/game, first at 10.5 min
+myr endurance            used in 20/24 games, 1.9 casts/game, first at 9.8 min
+myr gorecharge           used in 24/24 games, 7.3 casts/game, first at 4.5 min
+myr javelin              used in 6/24 games, 0.4 casts/game, first at 12.1 min
+myr markedprey           used in 17/24 games, 3.9 casts/game, first at 10.5 min
+myr snare2               used in 3/24 games, 0.2 casts/game, first at 12.6 min
+myr warcry               used in 21/24 games, 2.4 casts/game, first at 6.0 min
