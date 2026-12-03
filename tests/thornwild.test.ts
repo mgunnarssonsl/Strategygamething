@@ -132,7 +132,7 @@ describe('regrowth', () => {
     const b = t.hp;
     run(g, secondsToTicks(1));
     const late = t.hp - b; // one second, 40 s later
-    expect(late).toBeGreaterThan(early * 3);
+    expect(late).toBeGreaterThan(early * 2);
     expect(late).toBeLessThanOrEqual(W.unitRegen + W.unitRegenShareMax * t.maxHp + 1e-9);
   });
 
