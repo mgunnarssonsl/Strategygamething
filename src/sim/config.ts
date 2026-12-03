@@ -2704,6 +2704,9 @@ export const CONFIG = {
     woodSurplus: 600,
     /** With at least this much wood in hand, woodcutters move to open places at home mines. */
     woodKeptForGold: 150,
+    /** Gold banked beyond this with every Barracks busy: build one more (up to maxBarracks + floatExtraBarracks). */
+    floatGold: 500,
+    floatExtraBarracks: 1,
     /** From this many seconds, a computer whose home mines are all fully worked expands. */
     cappedExpandSeconds: 240,
     /** Expecting an early attack, it holds back expansions at least this long. */

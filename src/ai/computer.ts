@@ -604,6 +604,11 @@ export class ComputerPlayer {
       if (count('workshop') === 0 && this.profile.mix.mangonel > 0) return 'workshop';
     }
     const me = game.player(P);
+    // Gold piling up while every Barracks is busy: production, not income, is the bottleneck,
+    // so it adds one beyond its usual number (Myrclan, with plunder, floated 900+ gold).
+    const rax = buildings.filter((b) => isRole(b.type, 'barracks'));
+    const allBusy = rax.length > 0 && rax.every((b) => b.progress < 1 || b.queue.length >= 2);
+    if (me.gold >= CONFIG.ai.floatGold && allBusy && count('barracks') < this.profile.maxBarracks + CONFIG.ai.floatExtraBarracks) return 'barracks';
     // An expansion it wants (and has a site for) comes before an extra Barracks.
     if (this.wantsExpansion(game, buildings) && this.expansionMine(game, buildings)) return 'hq';
     if (count('barracks') < this.profile.maxBarracks && workers.length >= this.profile.extraBarracksAtWorkers && me.gold >= 300) return 'barracks';
