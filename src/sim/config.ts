@@ -611,7 +611,7 @@ export const CONFIG = {
       radius: 0.37,
       sight: 8,
       pop: 2,
-      cost: { gold: 140, wood: 0 },
+      cost: { gold: 125, wood: 15 },
       trainSeconds: 20,
       trainedAt: 'warcamp',
       requires: null,
