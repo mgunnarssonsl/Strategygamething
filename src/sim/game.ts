@@ -152,28 +152,35 @@ export class Game {
       const n = (dropsUsed[tier] = (dropsUsed[tier] ?? 0) + 1);
       return pool[(n - 1 + (seed >>> 0)) % pool.length];
     };
+    // One camp per symmetric copy (a mirrored pair, or three turned copies on a three-player
+    // map), each with the same guards, placed by the map's own symmetry, and the same drop.
+    const copies = layout.copies;
     const addCampPair = (level: number, x: number, y: number, guards: readonly UnitType[], around: Footprint, drop: ItemId) => {
       const spots = game.freeTilesAround(around, guards.length);
       const first = state.camps.length;
-      state.camps.push({ level, x, y, drop, cleared: false, seenClear: 0 }, { level, x: layout.width - x, y: layout.height - y, drop, cleared: false, seenClear: 0 });
-      guards.forEach((type, k) => {
-        const s = spots[k];
+      for (let k = 0; k < copies; k++) {
+        const c = layout.image(k, x, y);
+        state.camps.push({ level, x: c.x, y: c.y, drop, cleared: false, seenClear: 0 });
+      }
+      guards.forEach((type, g) => {
+        const s = spots[g];
         if (!s) return;
-        [[s.x + 0.5, s.y + 0.5], [layout.width - s.x - 0.5, layout.height - s.y - 0.5]].forEach(([gx, gy], side) => {
-          const u = game.addUnit(type, neutral, gx, gy);
-          u.home = { x: gx, y: gy };
-          u.camp = first + side;
-        });
+        for (let k = 0; k < copies; k++) {
+          const p = layout.image(k, s.x + 0.5, s.y + 0.5);
+          const u = game.addUnit(type, neutral, p.x, p.y);
+          u.home = { x: p.x, y: p.y };
+          u.camp = first + k;
+        }
       });
     };
     const size = CONFIG.resources.goldmine.size;
-    for (let i = 0; i < (rules.camps ? layout.mines.length : 0); i += 2) {
+    for (let i = 0; i < (rules.camps ? layout.mines.length : 0); i += copies) {
       const m = layout.mines[i];
       if (!m.camp) continue;
       const level = m.camp as 1 | 2 | 3;
       addCampPair(level, m.tx + size / 2, m.ty + size / 2, CONFIG.campLevels[level], { tx: m.tx, ty: m.ty, w: size, h: size }, pickDrop(level));
     }
-    for (let i = 0; i < (rules.camps ? layout.lairs.length : 0); i += 2) {
+    for (let i = 0; i < (rules.camps ? layout.lairs.length : 0); i += copies) {
       const l = layout.lairs[i];
       // A lair's treasure is one tier better than its guards' level.
       const tier = Math.min(3, l.level + 1) as 2 | 3;

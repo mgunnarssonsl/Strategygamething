@@ -88,6 +88,7 @@ const styleParam = params.get('style');
 const advParam = params.get('adv');
 const factionParam = params.get('faction') as FactionId | null;
 const vsParam = params.get('vs') as FactionId | 'random' | null;
+const vs2Param = params.get('vs2') as FactionId | 'random' | null;
 const fromUrl: MatchSettings = {
   seed: params.has('seed') ? Number(params.get('seed')) | 0 : newSeed(),
   difficulty: difficultyParam === 'easy' || difficultyParam === 'hard' ? difficultyParam : 'normal',
@@ -96,6 +97,7 @@ const fromUrl: MatchSettings = {
   advantage: advParam && advParam in CONFIG.ai.advantages ? (advParam as AdvantageId) : 'none',
   faction: factionParam && FACTIONS.includes(factionParam) ? factionParam : 'crown',
   opponentFaction: vsParam && (vsParam === 'random' || FACTIONS.includes(vsParam)) ? vsParam : 'crown',
+  opponentFaction2: vs2Param && (vs2Param === 'random' || FACTIONS.includes(vs2Param)) ? vs2Param : 'random',
   // Custom rules from the link; anything not on offer falls back to the standard value.
   rules: cleanRules({
     startGold: Number(params.get('gold') ?? DEFAULT_RULES.startGold),
@@ -146,6 +148,9 @@ const playedStyle: StyleId = match.style === 'random' ? randomStyle(match.seed) 
 
 // A random opponent faction is fixed by the seed too, but shown from the start.
 const opponentFaction: FactionId = match.opponentFaction === 'random' ? randomFaction(match.seed) : match.opponentFaction;
+// A three-player map (MapDef.symmetry 'rot3') seats a second computer.
+const threePlayers = mapById(match.mapId).symmetry === 'rot3';
+const opponentFaction2: FactionId = !match.opponentFaction2 || match.opponentFaction2 === 'random' ? randomFaction(match.seed + 1) : match.opponentFaction2;
 // Every match is built from a spec, so its replay can build the same one.
 const spec: MatchSpec | null = replayFile
   ? replayFile.spec
@@ -158,10 +163,10 @@ const spec: MatchSpec | null = replayFile
       : {
           seed: match.seed,
           mapId: match.mapId,
-          factions: [match.faction, opponentFaction],
-          names: ['You', `Computer (${match.difficulty})`],
+          factions: threePlayers ? [match.faction, opponentFaction, opponentFaction2] : [match.faction, opponentFaction],
+          names: threePlayers ? ['You', `Computer 1 (${match.difficulty})`, `Computer 2 (${match.difficulty})`] : ['You', `Computer (${match.difficulty})`],
           // The only advantage a computer can have: chosen up front, shown as a cheat.
-          incomeBonus: [0, CONFIG.ai.advantages[match.advantage].income],
+          incomeBonus: threePlayers ? [0, CONFIG.ai.advantages[match.advantage].income, CONFIG.ai.advantages[match.advantage].income] : [0, CONFIG.ai.advantages[match.advantage].income],
           ...(isDefaultRules(match.rules) ? {} : { rules: match.rules }),
           // A custom map goes with the match, so its replay plays anywhere.
           ...(isCustomMap(match.mapId) ? { map: mapById(match.mapId) } : {}),
@@ -177,11 +182,17 @@ if (replayFile && replayVision === 'all') client.revealAll = true;
 client.online = !!online;
 // Online: the lockstep runner applies every player's commands, on the same tick everywhere.
 const session = online ? new OnlineSession(online, game, game.issue.bind(game)) : null;
-const computer = online || replayPlayer || challenge || game.state.scenario
-  ? null
-  : saved?.ai.find((a) => a.player !== client.player)
-    ? ComputerPlayer.restore(saved.ai.find((a) => a.player !== client.player)!)
-    : new ComputerPlayer(1, match.difficulty as Difficulty, playedStyle, tutorial ? TUTORIAL.overrides : {});
+// One computer for every seat but the viewer's (two on a three-player map), restored from a save
+// where there is one.
+const computers: ComputerPlayer[] = online || replayPlayer || challenge || game.state.scenario
+  ? []
+  : game.state.players
+      .filter((p) => !p.neutral && p.id !== client.player)
+      .map((p) => {
+        const snap = saved?.ai.find((a) => a.player === p.id);
+        return snap ? ComputerPlayer.restore(snap) : new ComputerPlayer(p.id, match.difficulty as Difficulty, playedStyle, tutorial ? TUTORIAL.overrides : {});
+      });
+const computer = computers[0] ?? null;
 if (saved) client.groups = saved.view.groups;
 // Record every match but the tutorial (a loaded save carries its log on, if it has one).
 const recorder = replayPlayer || tutorial || !spec ? null : new Recorder(game, spec, saved?.replay);
@@ -270,7 +281,7 @@ function currentSave(): SaveFile {
     state: game.state,
     pending: game.pendingCommands(),
     visible: game.vision.snapshot(),
-    ai: computer ? [computer.snapshot()] : [],
+    ai: computers.map((c) => c.snapshot()),
     replay: recorder?.log,
     view: { player: client.player, camera: { x: world.rig.tx, y: world.rig.ty, distance: world.rig.distance }, groups: client.groups },
   });
@@ -359,7 +370,10 @@ subtitle.textContent = game.state.scenario && !replayFile
   ? `${FACTION[game.player(client.player).faction].name} vs ${FACTION[game.player(1 - client.player).faction].name} · online against ${session.setup.names[1 - client.player]}`
   : tutorial
   ? 'tutorial'
-  : `${FACTION[game.player(client.player).faction].name} vs ${FACTION[game.player(1 - client.player).faction].name} (${opponentLabel(match, playedStyle, false)} computer)`;
+  : `${FACTION[game.player(client.player).faction].name} vs ${game.state.players
+      .filter((p) => !p.neutral && p.id !== client.player)
+      .map((p) => FACTION[p.faction].name)
+      .join(' and ')} (${opponentLabel(match, playedStyle, false)} computer${computers.length > 1 ? 's' : ''})`;
 if (describeRules(match.rules) && !game.state.scenario) subtitle.append(` · ${describeRules(match.rules)}`);
 if (match.advantage !== 'none' && !replayFile) {
   const cheat = document.createElement('span');
@@ -574,7 +588,7 @@ function frame(t: number): void {
     while (acc >= TICK_SECONDS && steps < MAX_STEPS_PER_FRAME) {
       game.step();
       recorder?.afterStep();
-      computer?.update(game);
+      for (const c of computers) c.update(game);
       acc -= TICK_SECONDS;
       steps++;
     }
@@ -600,7 +614,14 @@ function frame(t: number): void {
   });
   sound.tick(workSounds(seeTile));
   for (const e of events) {
-    if (e.type === 'playerDefeated' && e.player === client.player) screens.defeatReason = e.reason;
+    if (e.type === 'playerDefeated' && e.player === client.player) {
+      screens.defeatReason = e.reason;
+      // Knocked out of a three-player match while the others play on.
+      if (!game.state.outcome && !replayPlayer) {
+        screens.showEnd();
+        client.modalOpen = true;
+      }
+    }
     else if (e.type === 'playerDefeated' && !game.state.players[e.player]?.neutral) screens.foeDefeatReason = e.reason;
     if (e.type === 'matchOver' && replayPlayer) {
       hud.notify(`Replay: ${game.state.outcome?.winner == null ? 'a draw' : `${game.player(game.state.outcome.winner).name} won`}.`, 'good');

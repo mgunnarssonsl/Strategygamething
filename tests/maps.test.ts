@@ -5,7 +5,8 @@ import { CONFIG, secondsToTicks } from '../src/sim/config';
 import { buildingRole } from '../src/sim/factions';
 import { Game } from '../src/sim/game';
 import { generateMap } from '../src/sim/mapgen';
-import { MAPS } from '../src/sim/maps';
+import { mapById, MAPS } from '../src/sim/maps';
+import { stateHash } from '../src/sim/hash';
 import { findPath } from '../src/sim/pathfinding';
 import { TERRAIN, type Footprint } from '../src/sim/types';
 import { emptyGame, run, runUntil } from './helpers';
@@ -36,8 +37,10 @@ for (const def of MAPS) {
   describe(`map: ${def.name}`, () => {
     const g = Game.create(7, def.id);
     const { width: W, height: H, terrain } = g.state.map;
+    // Three-player maps have their own symmetry checks (below).
+    const two = def.symmetry !== 'rot3';
 
-    it('is exactly point-symmetric: terrain, trees, mines, camps, lairs and objectives', () => {
+    it.runIf(two)('is exactly point-symmetric: terrain, trees, mines, camps, lairs and objectives', () => {
       for (let i = 0; i < W * H; i++) expect(terrain[i]).toBe(terrain[W * H - 1 - i]);
       const layout = generateMap(7, def.id);
       const trees = new Set(layout.trees);
@@ -54,7 +57,7 @@ for (const def of MAPS) {
       for (const o of objectives) expect(objectives.some((p) => p.type === o.type && mirrored(o, p))).toBe(true);
     });
 
-    it('both starts reach every mine, camp and objective, at mirrored walking distances', () => {
+    it.runIf(two)('both starts reach every mine, camp and objective, at mirrored walking distances', () => {
       const [d0, d1] = doors(g);
       const sites: Footprint[] = [
         ...g.resources().filter((r) => r.type === 'goldmine'),
@@ -82,6 +85,79 @@ for (const def of MAPS) {
     });
   });
 }
+
+describe('three-player map: Three Crowns', () => {
+  const g = Game.create(7, 'trivale', ['crown', 'wild', 'myr']);
+  const layout = generateMap(7, 'trivale');
+  const { width: W, terrain } = g.state.map;
+  const keeps = g.state.starts.map((s) => g.buildings().find((b) => buildingRole(b.type) === 'hq' && Math.hypot(b.x - s.x, b.y - s.y) < 1)!);
+
+  it('seats three players, each with a Keep, and copies every mine, camp and objective three times', () => {
+    expect(g.state.players.filter((p) => !p.neutral)).toHaveLength(3);
+    expect(keeps.every(Boolean)).toBe(true);
+    expect(layout.copies).toBe(3);
+    const def = mapById('trivale');
+    expect(layout.mines).toHaveLength(def.mines.length * 3);
+    for (let i = 0; i < layout.mines.length; i += 3) {
+      const [a, b, c] = layout.mines.slice(i, i + 3);
+      expect([b.kind, c.kind, b.camp, c.camp]).toEqual([a.kind, a.kind, a.camp, a.camp]);
+    }
+    expect(g.state.camps).toHaveLength(def.mines.filter((m) => m.camp).length * 3);
+    for (let i = 0; i < g.state.camps.length; i += 3) expect(g.state.camps.slice(i, i + 3).every((c) => c.level === g.state.camps[i].level && c.drop === g.state.camps[i].drop)).toBe(true);
+    expect(g.buildings().filter((b) => b.type === 'fountain')).toHaveLength(3);
+  });
+
+  it('is the same for all three, turned by 120 degrees (terrain and trees, up to the grid)', () => {
+    const trees = new Set(layout.trees);
+    let same = 0;
+    let total = 0;
+    for (let i = 0; i < W * W; i++) {
+      const x = i % W;
+      const y = Math.floor(i / W);
+      const p = layout.image(1, x + 0.5, y + 0.5);
+      const j = Math.floor(p.y) * W + Math.floor(p.x);
+      if (p.x < 0 || p.y < 0 || p.x >= W || p.y >= W) continue;
+      total++;
+      if (terrain[i] === terrain[j] && trees.has(i) === trees.has(j)) same++;
+    }
+    expect(same / total).toBeGreaterThan(0.95);
+    // The Keeps are equally far apart.
+    const d = [0, 1, 2].map((k) => Math.hypot(keeps[k].x - keeps[(k + 1) % 3].x, keeps[k].y - keeps[(k + 1) % 3].y));
+    expect(Math.max(...d) - Math.min(...d)).toBeLessThan(1.5);
+  });
+
+  it('every start reaches every rival, mine and fountain, at about the same walking distances as the others', () => {
+    // Player 1's door, turned for the others (the free tile beside each Keep nearest to it).
+    const d0 = g.freeTilesAround(keeps[0], 1)[0];
+    const door = keeps.map((k, i) => {
+      const p = layout.image(i, d0.x + 0.5, d0.y + 0.5);
+      return g.freeTilesAround(k, 12).reduce((a, b) => (Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) < Math.hypot(a.x + 0.5 - p.x, a.y + 0.5 - p.y) ? b : a));
+    });
+    for (let i = 0; i < layout.mines.length; i += 3) {
+      const d = [0, 1, 2].map((k) => {
+        const m = layout.mines[i + k];
+        return walk(g, door[k].x, door[k].y, { tx: m.tx, ty: m.ty, w: SIZE, h: SIZE });
+      });
+      expect(Math.max(...d) - Math.min(...d)).toBeLessThan(4);
+    }
+    for (let k = 0; k < 3; k++) for (const o of keeps) if (o !== keeps[k]) expect(walk(g, door[k].x, door[k].y, { tx: o.tx, ty: o.ty, w: o.w, h: o.h })).toBeGreaterThan(30);
+  });
+
+  it('three computers play it to the end, the same way every time', () => {
+    const play = () => {
+      const m = Game.create(5, 'trivale', ['crown', 'wild', 'myr']);
+      const ais = [0, 1, 2].map((p) => new ComputerPlayer(p, 'hard'));
+      for (let t = 0; t < 20 * 60 * 40 && !m.state.outcome; t++) {
+        m.step();
+        for (const a of ais) a.update(m);
+      }
+      return { outcome: m.state.outcome, hash: stateHash(m) };
+    };
+    const a = play();
+    expect(a.outcome?.winner).toBeGreaterThanOrEqual(0);
+    expect(play().hash).toBe(a.hash);
+  }, 180_000);
+});
 
 describe('map structure', () => {
   /** Turn the dirt tiles matching `pick` into rock and see whether two points still connect. */

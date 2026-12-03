@@ -265,7 +265,14 @@ export class ComputerPlayer {
 
   /** Enemy buildings it knows of (as last seen), neutral objectives excluded. */
   private knownEnemyBuildings(game: Game) {
-    return game.vision.remembered(this.player).filter((m) => !game.player(m.owner).neutral);
+    return game.vision.remembered(this.player).filter((m) => !game.player(m.owner).neutral && !game.player(m.owner).defeated);
+  }
+
+  /** The start of the nearest rival still in the game (with three players, there are two). */
+  private nearestFoeStart(game: Game): { x: number; y: number } | undefined {
+    const me = game.state.starts[this.player];
+    const foes = game.state.starts.filter((_, p) => p !== this.player && !game.player(p).neutral && !game.player(p).defeated);
+    return me ? foes.reduce<(typeof foes)[number] | undefined>((a, b) => (!a || dist(b, me) < dist(a, me) ? b : a), undefined) : foes[0];
   }
 
   /**
@@ -487,7 +494,7 @@ export class ComputerPlayer {
     const at = this.profile.scoutWorkerSeconds;
     if (at === null) return;
     const P = this.player;
-    const foe = game.state.starts.find((_, p) => p !== P && !game.player(p).neutral && !game.player(p).defeated);
+    const foe = this.nearestFoeStart(game);
     if (!foe) return;
     const w = this.scoutWorker >= 0 ? game.unit(this.scoutWorker) : undefined;
     if (this.scoutWorker >= 0 && !w) {
@@ -945,7 +952,7 @@ export class ComputerPlayer {
   private scoutRoutes(game: Game, scouts: Unit[]): void {
     if (!scouts.length) return;
     const P = this.player;
-    const foe = game.state.starts.find((_, p) => p !== P && !game.player(p).neutral);
+    const foe = this.nearestFoeStart(game);
     if (!foe) return;
     const stops = [foe, ...game.resources().filter((m) => m.type === 'goldmine').map((m) => ({ x: m.x, y: m.y }))]
       .filter((s) => !this.campsSeen.some((c) => dist(c, s) < 7))
@@ -1107,7 +1114,7 @@ export class ComputerPlayer {
         if (def.effect === 'reveal') {
           // Scout the enemy base before a wave goes in blind.
           const known = this.knownEnemyBuildings(game).length > 0;
-          const start = game.state.starts.find((_, p) => p !== P && !game.player(p).neutral && !game.player(p).defeated);
+          const start = this.nearestFoeStart(game);
           if (!known && this.wave.length && start && tryCast(ability, -1, start.x, start.y)) break;
           continue;
         }

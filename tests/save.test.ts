@@ -53,6 +53,20 @@ describe('save and load', () => {
     }
   }, 60_000);
 
+  it('a three-player match (two computers) continues exactly after loading', () => {
+    const g = Game.create(6, 'trivale', ['crown', 'wild', 'myr']);
+    const ais = [0, 1, 2].map((p) => new ComputerPlayer(p, 'hard'));
+    const { run } = match();
+    run(g, ais, 300);
+    const copy = roundTrip(g, ais);
+    expect(copy.ais.map((a) => a.player)).toEqual([0, 1, 2]);
+    expect(copy.g.toJSON()).toBe(g.toJSON());
+    run(g, ais, 120);
+    run(copy.g, copy.ais, 120);
+    expect(copy.g.toJSON()).toBe(g.toJSON());
+    expect(aiState(copy.ais)).toBe(aiState(ais));
+  }, 60_000);
+
   it('keeps orders, cargo, construction, queues, combat, heroes, fog and memory', () => {
     const { g, ais, run } = match();
     run(g, ais, 520);

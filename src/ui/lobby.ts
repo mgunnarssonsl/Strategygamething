@@ -9,6 +9,9 @@ import type { RoomState, ServerMsg } from '../net/protocol';
 import { storeSeat } from '../net/session';
 import { FACTION, FACTIONS, type FactionId } from '../sim/factions';
 import { customMapList, isCustomMap, MAPS, mapById } from '../sim/maps';
+
+/** Online rooms seat two players: three-player maps are for matches against the computer. */
+const TWO_PLAYER_MAPS = MAPS.filter((m) => m.symmetry !== 'rot3');
 import { describeRules, RULE_CHOICES, type MatchRules } from '../sim/rules';
 
 const NAME_KEY = 'ironvale.name';
@@ -151,7 +154,7 @@ export class Lobby {
       <div class="choices">
         <div>
           <h3>Map${host ? '' : ' (the host chooses)'}</h3>
-          <div class="chips">${(host ? [...MAPS, ...customMapList()] : room.map ? [...MAPS, room.map] : MAPS)
+          <div class="chips">${(host ? [...TWO_PLAYER_MAPS, ...customMapList()] : room.map ? [...TWO_PLAYER_MAPS, room.map] : TWO_PLAYER_MAPS)
             .map((m) => `<button data-map="${m.id}" class="${m.id === room.mapId ? 'picked' : ''}" ${host ? '' : 'disabled'}>${esc(m.name)}${isCustomMap(m.id) ? ' (custom)' : ''}</button>`)
             .join('')}</div>
           <p class="fine">${esc((room.map ?? mapById(room.mapId)).blurb)}</p>

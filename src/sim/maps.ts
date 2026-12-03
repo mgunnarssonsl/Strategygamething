@@ -22,6 +22,13 @@ export interface MapDef {
   blurb: string;
   width: number;
   height: number;
+  /**
+   * How the authored part is copied for the other players. Absent: two players, the map made
+   * point-symmetric (180 degrees). 'rot3': three players on a round field; everything is
+   * authored for player 1's third and turned by 120 and 240 degrees around the centre
+   * (forests must then be groves: rectangles do not turn).
+   */
+  symmetry?: 'rot3';
   /** Player 1's Keep footprint (player 2's is the mirror). */
   start: { tx: number; ty: number };
   mines: MineSpot[];
@@ -190,6 +197,39 @@ export const MAPS: MapDef[] = [
         ],
       },
     ],
+  },
+  {
+    // Three players. Authored for player 1's third (the south); the generator turns everything
+    // by 120 and 240 degrees around the centre (48, 48). Bases 32 tiles from the centre.
+    id: 'trivale',
+    name: 'Three Crowns',
+    blurb: 'Three players on a round field. Each base has a safe pocket mine; contested mines sit between each pair of rivals, and three rich mines ring the central lake.',
+    width: 96,
+    height: 96,
+    symmetry: 'rot3',
+    start: { tx: 46, ty: 78 },
+    mines: [
+      { tx: 54, ty: 79, kind: 'start', camp: 0, label: 'start' },
+      { tx: 34, ty: 75, kind: 'small', camp: 0, label: 'pocket' },
+      { tx: 61, ty: 69, kind: 'standard', camp: 1, label: 'natural' },
+      { tx: 22, ty: 60, kind: 'standard', camp: 2, label: 'between rivals' },
+      { tx: 46, ty: 55, kind: 'rich', camp: 3, label: 'inner' },
+    ],
+    lairs: [],
+    objectives: [{ type: 'fountain', tx: 34, ty: 54 }],
+    forests: [],
+    groves: [
+      [56, 89, 4],
+      [39, 88, 3.5],
+      [40, 68, 3],
+      [57, 63, 2.5],
+    ],
+    lakes: [[48, 48, 3.5]],
+    // Rock spurs from the rim along the borders between the players' thirds.
+    ridges: [[9.9, 70, 19.4, 64.5, 0, 0]],
+    outcrops: [],
+    rivers: [],
+    rings: [],
   },
 ];
 

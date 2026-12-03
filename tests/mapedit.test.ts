@@ -19,7 +19,8 @@ function custom(base = 'vales', change: (d: MapDef) => void = () => {}, name = '
 
 describe('custom maps: what is accepted', () => {
   it('a copy of every built-in map is accepted, gets a custom id and passes the check', () => {
-    for (const m of MAPS) {
+    // Custom maps are two-player; three-player maps are built in only.
+    for (const m of MAPS.filter((x) => x.symmetry !== 'rot3')) {
       const d = custom(m.id, () => {}, `${m.name} copy`);
       expect(d.id).toMatch(/^custom-/);
       expect(checkMap(d).errors).toEqual([]);

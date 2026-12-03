@@ -30,6 +30,8 @@ export interface SavedMatch {
   /** The viewer's faction, and the computer's (or 'random', fixed by the seed). */
   faction: FactionId;
   opponentFaction: FactionId | 'random';
+  /** Three-player maps: the second computer's faction. */
+  opponentFaction2?: FactionId | 'random';
 }
 
 export interface SaveFile {

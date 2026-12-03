@@ -111,7 +111,8 @@ const ABILITIES = new Set(Object.keys(CONFIG.hero.abilities));
 const ITEMS = new Set(Object.keys(CONFIG.items));
 const SKILLS = new Set(Object.keys(CONFIG.skills));
 const SPECS = new Set(Object.keys(CONFIG.specialize));
-const MAP_IDS = new Set(MAPS.map((m) => m.id));
+// Online rooms seat two players: three-player maps are for matches against the computer.
+const MAP_IDS = new Set(MAPS.filter((m) => m.symmetry !== 'rot3').map((m) => m.id));
 
 const isInt = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 1e9;
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e6;

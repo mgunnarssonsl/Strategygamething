@@ -31,6 +31,8 @@ export interface MatchSettings {
   /** The viewer's faction, and the computer's: 'random' is fixed by the seed and shown from the start. */
   faction: FactionId;
   opponentFaction: FactionId | 'random';
+  /** The second computer's faction on a three-player map (absent: random, fixed by the seed). */
+  opponentFaction2?: FactionId | 'random';
   /** Custom match rules (sim/rules.ts). */
   rules: MatchRules;
 }
@@ -103,7 +105,8 @@ function matchParams(s: MatchSettings): Record<string, string> {
   const custom: Record<string, string> = isDefaultRules(r)
     ? {}
     : { gold: String(r.startGold), wood: String(r.startWood), workers: String(r.startWorkers), pop: String(r.maxPop), fog: r.fog, camps: r.camps ? '1' : '0' };
-  return { seed: String(s.seed), difficulty: s.difficulty, map: s.mapId, style: s.style, adv: s.advantage, faction: s.faction, vs: s.opponentFaction, ...custom };
+  const three: Record<string, string> = mapById(s.mapId).symmetry === 'rot3' && s.opponentFaction2 ? { vs2: s.opponentFaction2 } : {};
+  return { seed: String(s.seed), difficulty: s.difficulty, map: s.mapId, style: s.style, adv: s.advantage, faction: s.faction, vs: s.opponentFaction, ...three, ...custom };
 }
 
 export function newSeed(): number {
@@ -211,6 +214,8 @@ export class Screens {
     let pickedAdv: AdvantageId = this.settings.advantage;
     let pickedFaction: FactionId = this.settings.faction;
     let pickedVs: FactionId | 'random' = this.settings.opponentFaction;
+    let pickedVs2: FactionId | 'random' = this.settings.opponentFaction2 ?? 'random';
+    const threeMap = (id: string) => mapById(id).symmetry === 'rot3';
     const pickedRules: MatchRules = { ...(this.settings.rules ?? DEFAULT_RULES) };
     const ruleKeys = Object.keys(RULE_LABELS) as Array<keyof MatchRules>;
     const rulesHtml = ruleKeys
@@ -257,6 +262,12 @@ export class Screens {
           <div class="chips">
             ${[...FACTIONS, 'random' as const].map((f) => `<button data-v="${f}" class="${f === pickedVs ? 'picked' : ''}">${f === 'random' ? 'Random' : FACTION[f].name}</button>`).join('')}
           </div>
+          <div id="second-foe" ${threeMap(pickedMap) ? '' : 'hidden'}>
+            <h3>Second opponent faction <span class="fine">three-player maps</span></h3>
+            <div class="chips">
+              ${[...FACTIONS, 'random' as const].map((f) => `<button data-w="${f}" class="${f === pickedVs2 ? 'picked' : ''}">${f === 'random' ? 'Random' : FACTION[f].name}</button>`).join('')}
+            </div>
+          </div>
           <h3>Opponent style</h3>
           <div class="chips">
             ${styles.map((st) => `<button data-s="${st.id}" class="${st.id === pickedStyle ? 'picked' : ''}">${st.name}</button>`).join('')}
@@ -286,7 +297,11 @@ export class Screens {
         }),
       );
     pick('d', (v) => (picked = v as Difficulty));
-    pick('m', (v) => (pickedMap = v));
+    pick('m', (v) => {
+      pickedMap = v;
+      this.root.querySelector<HTMLElement>('#second-foe')!.hidden = !threeMap(v);
+    });
+    pick('w', (v) => (pickedVs2 = v as FactionId | 'random'));
     pick('s', (v) => {
       pickedStyle = v as StyleId | 'random';
       this.root.querySelector('#style-blurb')!.textContent = styleBlurb(pickedStyle);
@@ -304,7 +319,7 @@ export class Screens {
     );
     this.on('#back', () => this.showStart());
     this.on('#go', () => {
-      const next: MatchSettings = { seed: this.settings.seed, difficulty: picked, mapId: pickedMap, style: pickedStyle, advantage: pickedAdv, faction: pickedFaction, opponentFaction: pickedVs, rules: { ...pickedRules } };
+      const next: MatchSettings = { seed: this.settings.seed, difficulty: picked, mapId: pickedMap, style: pickedStyle, advantage: pickedAdv, faction: pickedFaction, opponentFaction: pickedVs, ...(threeMap(pickedMap) ? { opponentFaction2: pickedVs2 } : {}), rules: { ...pickedRules } };
       const same =
         !this.host.tutorial &&
         !this.game.state.outcome &&
@@ -501,8 +516,11 @@ export class Screens {
   }
 
   private opponentFaction(): string {
-    const foe = this.game.state.players.find((p) => !p.neutral && p.id !== this.viewer);
-    return foe ? FACTION[foe.faction].name : '';
+    // Every rival (two of them on a three-player map).
+    return this.game.state.players
+      .filter((p) => !p.neutral && p.id !== this.viewer)
+      .map((p) => FACTION[p.faction].name)
+      .join(' and ');
   }
 
   private showOnlineMenu(over: boolean): void {
@@ -595,12 +613,16 @@ export class Screens {
   }
 
   showEnd(): void {
-    const o = this.game.state.outcome;
+    // With three players the viewer can be knocked out while the other two fight on: that is
+    // already the viewer's defeat (the match itself is not over yet).
+    const out = !this.game.state.outcome && this.game.player(this.viewer).defeated;
+    const o = this.game.state.outcome ?? (out ? { winner: -1, tick: this.game.state.tick } : null);
     if (!o) return;
     this.back = 'end';
     const title = o.winner === null ? 'Draw' : o.winner === this.viewer ? 'Victory' : 'Defeat';
-    const reason =
-      o.winner === null
+    const reason = out
+      ? `${this.defeatReason === 'surrendered' ? 'You surrendered' : 'All of your buildings were destroyed'}; your two rivals fight on.`
+      : o.winner === null
         ? 'Both sides lost their last building at the same moment.'
         : o.winner === this.viewer
           ? this.foeDefeatReason === 'surrendered'
@@ -612,7 +634,8 @@ export class Screens {
             ? 'You surrendered.'
             : 'All of your buildings were destroyed.';
     const names: Record<number, string> = { [this.viewer]: 'You' };
-    for (const p of this.game.state.players) if (!p.neutral && p.id !== this.viewer) names[p.id] = this.host.online ? escapeHtml(this.host.online.names[p.id] ?? 'Opponent') : 'Computer';
+    const rivals = this.game.state.players.filter((p) => !p.neutral && p.id !== this.viewer);
+    rivals.forEach((p, i) => (names[p.id] = this.host.online ? escapeHtml(this.host.online.names[p.id] ?? 'Opponent') : rivals.length > 1 ? `Computer ${i + 1}` : 'Computer'));
     const c = this.host.challenge;
     if (c) {
       const def = SCENARIOS[c.id];
