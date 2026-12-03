@@ -1,8 +1,8 @@
 # Balance report
 
-Status: **work in progress.** Outstanding: raised shields do not measurably counter the charge;
-Thornwild's head-on weakness is probably too strong; Rootbind, Bark Shield and hero roots are not
-measured. Done in later rounds: Myrclan's burst (section 8), Thornwild's control (section 9).
+Status: **work in progress.** Every requested identity element now has a mechanic with a measured
+effect (sections 8-10). Open: Crown vs Myrclan is 65% (53-75) in AI play; Bark Shield and
+Rootbind show no measurable effect in a withdrawal; long games are barely sampled.
 See section 6 for what the evidence does and does not support.
 
 All numbers come from the tools in this folder (see README.md) and the committed results:
@@ -14,7 +14,8 @@ All numbers come from the tools in this folder (see README.md) and the committed
 | `results/bg16-75eef8d/` | `75eef8d` | + Boar Guard damage 14 -> 16 (only Myrclan matchups rerun; Crown vs Thornwild has no Boar Guards and is deterministic, so its `ai-096d24b` results stand) |
 | `results/burst-c10f97f/` | `c10f97f` | + Warcry redesigned as a short frenzy with a winded price; Gnoll damage 15 -> 17 (Myrclan matchups rerun) |
 | `results/briar-0eb6dd2/` | `0eb6dd2` | + Briar Slingers lay a Briar Patch instead of on-hit thorns (Thornwild matchups rerun) |
-| `results/briar-cafe802/` | `cafe802` | + the computer lays one patch per spot (current; Thornwild matchups rerun; Crown vs Myrclan has no Thornwild units, so its `burst-c10f97f` result stands) |
+| `results/briar-cafe802/` | `cafe802` | + the computer lays one patch per spot (Thornwild matchups rerun) |
+| `results/rhythm-074f781/` | `074f781` | + shields blunt the Gore, Wild Howl redesigned, ramping regrowth, group pace follows speed effects (current; all three matchups) |
 
 Settings for both tournaments: all three matchups; maps Twin Vales, Rivercross, Highland Crown;
 AI styles balanced, raider, expander, warden; seeds 3, 4, 5; every game played twice with the
@@ -39,6 +40,9 @@ Share = first-named faction's share of decided games, with 95% interval.
 | Thornwild vs Myrclan | burst | 72 | 32-39-1 | 45% (34-57) | 11-12-1 | 8-16 | 13-11 | 16-19-1 / 16-20 |
 | Crown vs Thornwild | briar (cafe802) | 72 | 33-39-0 | 46% (35-57) | 5-19 | 17-7 | 11-13 | 20-16 / 13-23 |
 | Thornwild vs Myrclan | briar (cafe802) | 72 | 36-36-0 | 50% (39-61) | 12-12 | 9-15 | 15-9 | 17-19 / 19-17 |
+| Crown vs Myrclan | rhythm (074f781) | 72 | 46-25-1 | 65% (53-75) | 15-8-1 | 19-5 | 12-12 | 25-10-1 / 21-15 |
+| Crown vs Thornwild | rhythm (074f781) | 72 | 30-42-0 | 42% (31-53) | 7-17 | 13-11 | 10-14 | 17-19 / 13-23 |
+| Thornwild vs Myrclan | rhythm (074f781) | 72 | 40-32-0 | 56% (44-66) | 14-10 | 8-16 | 18-6 | 19-17 / 21-15 |
 
 Game lengths (ai run, median 15.2-15.4 min): Crown beats Myrclan 19-1 in games under 14 minutes
 and 27-17 between 14 and 20; few games reach 20 minutes (16 of 216), so long-game results are
@@ -133,14 +137,14 @@ Balance change made in this round, and why:
 | Crown: vulnerable to flanking, exposed support, repositioning | partly | exposed Archers die; flanking itself is not measured, and Crown still wins most equal-cost head-on fights (all against Thornwild; against Myrclan the ranged and melee mixes, but not cavalry or elite) |
 | Myrclan: violent attacks, short decisive bursts | implemented (burst round, `c10f97f`) | see section 8: in the early clash Myrclan's damage peak is 2.76 with the Warcry and 1.99 without, and using it at contact turns a 12/12 Crown win into 8/12; in AI play Myrclan wins 19 of 26 short games against Thornwild, and its short-game record against Crown improved from 6-20 to 8-15 (still behind) |
 | Myrclan: committed attacks with punishable recovery | implemented | countering riders while winded leaves them 27-29% of their value, against 37% if the counter waits out the window, 56-61% if the Crown only holds (16 s horizon) |
-| Myrclan: shields as readable counterplay to the charge | **no measurable effect** | braced vs unbraced Sentinels change rider losses by 2-5 points |
+| Myrclan: shields as readable counterplay to the charge | implemented (section 10) | a Gore into a raised shield lands as an ordinary blow: braced Sentinels holding against a charge keep 82% of their value against 70% unbraced; riders are not hurt more (braced Sentinels strike slower) |
 | Myrclan: roles kept (Boar Guard frontline and cavalry counter, fragile Gnolls, slow unarmored Ogres) | implemented | unit stats; Myrclan wins all equal-cost cavalry fights against Crown (5-6/6) |
 | Myrclan: playable after a failed attack | not shown | needs human play; the AI does not choose when to commit |
-| Thornwild: regeneration rewards disengaging and returning | implemented, small | disengage-and-return against Crown: 1/6 wins with regrowth, 0/6 without; against Myrclan (with the stronger Gnolls) 0/6 either way, but the enemy keeps 18% of its value with regrowth against 30% without (`briar-cafe802`) |
+| Thornwild: regeneration rewards disengaging and returning | implemented (section 10) | with full kits, breaking off and returning leaves the enemy 30-33% of its value, against 46-55% when Thornwild stands and fights and 55-58% with regrowth switched off; it does not win the 4-round scenario outright (it did, 4/6 against Crown, with a stronger ramp that made Thornwild win 68% of AI games) |
 | Thornwild: punished before it recovers | implemented | chased withdrawal: 0/6 against both |
 | Thornwild: regeneration does not trivialize active combat | implemented | regrowth waits 8 s after being hurt or attacking (unit tests) |
-| Thornwild: control enabling retreats and positioning | implemented (Briar Patch, section 9) | withdrawing under pursuit with patches laid, Thornwild loses 8% of its value against Crown (14% without) and 6% against Myrclan (23% without); the old on-hit thorns had no measurable effect and were removed. Rootbind, Bark Shield and hero roots exist but are not measured |
-| Thornwild: lower immediate durability, less explosive | implemented, **probably too far** | loses every equal-cost early clash (tier I + hero) against both factions with nothing left, and nearly every equal-cost head-on army fight; it holds even in AI matches through economy, army size and (now) Briar Patches, not through fights |
+| Thornwild: control enabling retreats and positioning | implemented (sections 9, 10) | covering a withdrawal (value lost vs Crown / Myrclan): none 12% / 15%, Entangle 9% / 13%, Wild Howl 7% / 4%, Briar Patch 6% / 10%, all 4% / 1%. Bark Shield + Rootbind (specialists): 12% / 13%, no measurable effect |
+| Thornwild: lower immediate durability, less explosive | implemented, by design | loses every equal-cost stand-up fight against both factions (with full kits too); Thornguard health 320-400 and Slinger damage 13-16 were tested and do not change that, so its stats are unchanged: Thornwild wins through rhythm, control and economy (42-56% in AI play) |
 
 ## 8. Round: Myrclan burst (`c10f97f`)
 
@@ -204,6 +208,36 @@ Against the Crown the benefit is smaller, as it should be: its Archers keep shoo
 patch. AI matches (72 each): Crown vs Thornwild 46% (35-57), Thornwild vs Myrclan 50% (39-61).
 Crown vs Thornwild splits by map (Vales 5-19, Rivercross 17-7); with 24 games per map that is not
 clearly real, but it is the largest split left and worth a second look.
+
+## 10. Round: shields, Wild Howl, regrowth ramp, group pace (`fb2b078` to `074f781`)
+
+| change | before | after | evidence |
+|---|---|---|---|
+| Gore into a raised shield | full 4x damage, then the rider is staggered | an ordinary blow, rider staggered | braced Sentinels holding keep 82% of their value (70% unbraced; before: 75% vs 70%) |
+| Wild Howl | a third copy of Battle Cry (+15/25/35% damage, 12 s) | allies run 30/35/40% faster for 8 s; while it lasts regrowth waits 2 s instead of 8 (never while hurt or fighting); no damage; the AI howls when its army is called home or 3+ nearby allies are badly hurt | howled withdrawal loses 7% / 4% of Thornwild's value (vs Crown / Myrclan) instead of 12% / 15% |
+| Regrowth | flat 1 hp/s + 0.3% of health a second after 8 s | + 0.015% more for every further second out of the fight, up to 1% (a real break heals, a step back does not) | see below |
+| Group pace | units ordered together kept a pace fixed at order time, so speed effects given later did nothing (a Howl before a retreat order) and slowed members kept up for free | the pace scales with each unit's own effects | bug fix; it also makes slows and the winded state bite inside group orders |
+
+Tuning the regrowth ramp (72 games per matchup unless noted):
+
+| ramp per second, cap | breaking off and returning (kits scenario) | Thornwild in AI play vs Crown / vs Myrclan |
+|---|---|---|
+| none | enemy keeps 55-58% (regrowth off) | - |
+| +0.05%, 2% | wins 4/6 vs Crown, 2/6 vs Myrclan | 69% / 58% (`rhythm-fb2b078`) |
+| +0.03%, 1.5% | wins 2/6, 1/6 | 68% / 65% (`rhythm-ff97aa1`); ramp off in the same build: 57% / 43%; Howl's shorter wait off: no change |
+| +0.015%, 1% (current) | wins 0/6, enemy keeps 30-33% | 58% / 56% (`rhythm-074f781`, with the pace fix) |
+
+Unit stats were also tested for Thornwild's stand-up fights (Thornguard health 320/360/400, Slinger
+damage 13/15/16): with full kits Thornwild loses every equal-cost early clash at all of them, so
+they stay unchanged; the head-on weakness is the faction's design, paid back by rhythm and economy.
+
+Crown vs Myrclan moved from 60% to 65% (53-75) in this round, most likely through the group-pace
+fix (slows and the winded state now apply inside group orders, which hurts Myrclan's recovery
+window). It is the largest remaining imbalance.
+
+Scenario fixes in this round: the early clash now gives every side its kit (each hero's first
+ability whenever ready; Slingers lay patches); retreat orders issued in the same step had been
+replacing casts and skills in the withdrawal scenarios.
 
 ## 7. Limitations
 
