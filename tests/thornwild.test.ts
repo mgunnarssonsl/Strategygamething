@@ -132,8 +132,13 @@ describe('regrowth', () => {
     const b = t.hp;
     run(g, secondsToTicks(1));
     const late = t.hp - b; // one second, 40 s later
-    expect(late).toBeGreaterThan(early * 2);
-    expect(late).toBeLessThanOrEqual(W.unitRegen + W.unitRegenShareMax * t.maxHp + 1e-9);
+    // Per second: the flat amount plus a share that grows by unitRegenRamp each second past the wait.
+    const rate = (past: number) => W.unitRegen + Math.min(W.unitRegenShareMax, W.unitRegenShare + W.unitRegenRamp * past) * t.maxHp;
+    expect(early).toBeGreaterThanOrEqual(rate(0) - 1e-6);
+    expect(early).toBeLessThanOrEqual(rate(2) + 1e-6);
+    expect(late).toBeGreaterThanOrEqual(rate(40) - 1e-6);
+    expect(late).toBeLessThanOrEqual(rate(43) + 1e-6);
+    expect(late).toBeGreaterThan(early);
   });
 
   it('being hit again restarts the wait; Deep Roots multiplies the rate', () => {

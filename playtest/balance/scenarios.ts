@@ -246,14 +246,15 @@ function kit(g: Game, p: number, f: FactionId, h: Unit, mine: Unit[], theirs: Un
     if (cry && HERO[f].cry && engaged >= 3 && !castProblem(g, h, HERO[f].cry!, -1)) g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry!, targetId: -1 });
   }
 }
-function seedBriar(g: Game, p: number, sl: Unit, theirs: Unit[], home: number) {
-  if ((sl.ready.briarpatch ?? 0) > g.state.tick || sl.order?.type === 'skill') return;
+function seedBriar(g: Game, p: number, sl: Unit, theirs: Unit[], home: number, min = 2) {
+  if ((sl.ready.briarpatch ?? 0) > g.state.tick || sl.order?.type === 'skill') return false;
   const ch = theirs.filter((e) => CONFIG.units[e.type].attack.range < 1.5 && Math.hypot(e.x - sl.x, e.y - sl.y) < 6);
-  if (ch.length < 2) return;
+  if (ch.length < min) return false;
   const cx = ch.reduce((a, e) => a + e.x, 0) / ch.length, cy = ch.reduce((a, e) => a + e.y, 0) / ch.length;
-  if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) return;
+  if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) return false;
   g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'briarpatch', targetId: -1, x: cx, y: cy });
   g.issue({ type: 'move', player: p, units: [sl.id], x: home, y: 14, queued: true });
+  return true;
 }
 function campaign(enemy: FactionId, mode: 'stand' | 'rhythm', chase: boolean, seed: number, regrow = true) {
   return withConfig(
@@ -284,10 +285,11 @@ function campaign(enemy: FactionId, mode: 'stand' | 'rhythm', chase: boolean, se
           if (mode === 'rhythm' && rounds < 4 && contact && hp < fightHp * 0.67) {
             phase = 'away';
             since = t;
-            if (g.state.entities[hw.id] && !castProblem(g, hw, 'howl', -1)) g.issue({ type: 'cast', player: 0, units: [hw.id], ability: 'howl', targetId: -1 });
+            const howled = g.state.entities[hw.id] && !castProblem(g, hw, 'howl', -1);
+            if (howled) g.issue({ type: 'cast', player: 0, units: [hw.id], ability: 'howl', targetId: -1 });
             for (const u of W) {
-              if (u.type === 'slinger') seedBriar(g, 0, u, E, 2);
-              if (u.order?.type !== 'skill') g.issue({ type: 'move', player: 0, units: [u.id], x: 2, y: 14, queued: !!u.hero && u.order?.type === 'cast' });
+              if (u.type === 'slinger' && seedBriar(g, 0, u, E, 2)) continue;
+              g.issue({ type: 'move', player: 0, units: [u.id], x: 2, y: 14, queued: !!howled && u.id === hw.id });
             }
             if (chase) g.issue({ type: 'attackMove', player: 1, units: ids(E), x: 2, y: 14 });
             else g.issue({ type: 'move', player: 1, units: ids(E), x: 40, y: 14 });
@@ -493,6 +495,79 @@ if (want('retreat')) {
     for (const patch of [false, true]) {
       const rs = SEEDS.map((sd) => retreat(enemy, patch, sd));
       say(`| ${enemy} | ${patch ? 'laid' : 'none'} | ${pct(avg(rs.map((r) => r.lost)))} | ${f1(avg(rs.map((r) => r.unitsLost)))} |`);
+    }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thornwild's control tools covering a withdrawal: the retreat above with a level-3 Warden, using
+// one tool at a time (or all): Entangle on the lead chaser, Wild Howl, Briar Patches; and a
+// specialist variant where a Bark Sentinel and a Shapeshifter (replacing two Thornguards) use
+// Bark Shield on the most hurt ally and Rootbind on the lead chaser.
+type Tool = 'none' | 'entangle' | 'howl' | 'patch' | 'all' | 'specialists';
+function covered(enemy: FactionId, tool: Tool, seed: number) {
+  const g = arena('wild', enemy, 140, 30);
+  const spec = tool === 'specialists';
+  const W: UnitType[] = spec ? ['barksentinel', 'shifter', 'thornguard', 'slinger', 'slinger', 'slinger', 'thornguard'] : ['thornguard', 'thornguard', 'thornguard', 'slinger', 'slinger', 'slinger', 'thornguard'];
+  const E: UnitType[] = enemy === 'crown' ? ['guard', 'guard', 'guard', 'archer', 'archer', 'archer'] : ['boarguard', 'boarguard', 'boarguard', 'gnoll', 'gnoll', 'gnoll'];
+  const w = [...place(g, 0, W, 104, 13, 3, seed, true), heroFor(g, 0, 'wild', 107, 14, 3)];
+  const e = place(g, 1, E, 92, 13, 3, seed);
+  const hw = w[w.length - 1];
+  g.issue({ type: 'attackMove', player: 0, units: ids(w), x: 60, y: 14 });
+  g.issue({ type: 'attackMove', player: 1, units: ids(e), x: 138, y: 14 });
+  run(g, 20 * 3);
+  run(g, 20 * 8, gone(g, w, e));
+  const before = left(g, w, 0.7), alive0 = alive(g, w).length;
+  const use = (t: Tool) => tool === t || tool === 'all';
+  // Commands take effect on the next step: a unit given a cast or skill gets its retreat queued
+  // behind it (seedBriar queues its own).
+  const busy = new Set<number>();
+  if (use('howl') && g.state.entities[hw.id]) {
+    g.issue({ type: 'cast', player: 0, units: [hw.id], ability: 'howl', targetId: -1 });
+    busy.add(hw.id);
+  }
+  for (const u of alive(g, w)) {
+    if (use('patch') && u.type === 'slinger' && seedBriar(g, 0, u, alive(g, e), 138, 1)) continue;
+    g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14, queued: busy.has(u.id) });
+  }
+  g.issue({ type: 'attackMove', player: 1, units: ids(alive(g, e)), x: 138, y: 14 });
+  for (let t = 0; t < 20 * 15 && alive(g, w).length; t++) {
+    g.step();
+    if (t % 10) continue;
+    const W2 = alive(g, w), E2 = alive(g, e);
+    if (!E2.length) break;
+    // The chaser nearest to the rearmost Thornwild unit leads the pursuit.
+    const rear = W2.reduce((a, u) => (u.x < a.x ? u : a), W2[0]);
+    const lead = E2.reduce((a, x) => (Math.hypot(x.x - rear.x, x.y - rear.y) < Math.hypot(a.x - rear.x, a.y - rear.y) ? x : a), E2[0]);
+    if ((use('entangle')) && g.state.entities[hw.id] && !castProblem(g, hw, 'entangle', lead.id)) {
+      g.issue({ type: 'cast', player: 0, units: [hw.id], ability: 'entangle', targetId: lead.id });
+      g.issue({ type: 'move', player: 0, units: [hw.id], x: 138, y: 14, queued: true });
+    }
+    if (spec) {
+      const sh = W2.find((u) => u.type === 'shifter' && (u.ready.root ?? 0) <= g.state.tick && u.order?.type !== 'skill');
+      if (sh && Math.hypot(lead.x - sh.x, lead.y - sh.y) <= CONFIG.skills.root.range) {
+        g.issue({ type: 'skill', player: 0, units: [sh.id], skill: 'root', targetId: lead.id });
+        g.issue({ type: 'move', player: 0, units: [sh.id], x: 138, y: 14, queued: true });
+      }
+      const bs = W2.find((u) => u.type === 'barksentinel' && (u.ready.barkshield ?? 0) <= g.state.tick && u.order?.type !== 'skill');
+      const hurt = W2.filter((u) => Math.hypot(u.x - (bs?.x ?? 0), u.y - (bs?.y ?? 0)) <= CONFIG.skills.barkshield.range).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (bs && hurt) {
+        g.issue({ type: 'skill', player: 0, units: [bs.id], skill: 'barkshield', targetId: hurt.id });
+        g.issue({ type: 'move', player: 0, units: [bs.id], x: 138, y: 14, queued: true });
+      }
+    }
+  }
+  return { lost: before - left(g, w, 0.7), unitsLost: alive0 - alive(g, w).length };
+}
+if (want('tools')) {
+  say('## Thornwild control tools covering a withdrawal\n');
+  say('The withdrawal above, with a level-3 Warden; one tool at a time, or all of them. Specialists: a Bark Sentinel and a Shapeshifter replace two Thornguards and use Bark Shield (most hurt ally) and Rootbind (lead chaser). Value lost withdrawing (share of Thornwild cost, wood 0.7).\n');
+  say('| enemy | tool | value lost withdrawing | units lost |');
+  say('|---|---|---|---|');
+  for (const enemy of ['crown', 'myr'] as FactionId[])
+    for (const tool of ['none', 'entangle', 'howl', 'patch', 'all', 'specialists'] as Tool[]) {
+      const rs = SEEDS.map((sd) => covered(enemy, tool, sd));
+      say(`| ${enemy} | ${tool} | ${pct(avg(rs.map((r) => r.lost)))} | ${f1(avg(rs.map((r) => r.unitsLost)))} |`);
     }
   say('');
 }

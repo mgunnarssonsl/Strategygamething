@@ -1521,8 +1521,8 @@ export const CONFIG = {
      *  further second it stays out of the fight, up to unitRegenShareMax: a real break heals,
      *  a step back does not. */
     unitRegenShare: 0.003,
-    unitRegenRamp: 0.0003,
-    unitRegenShareMax: 0.015,
+    unitRegenRamp: 0.00015,
+    unitRegenShareMax: 0.01,
     /** The same for buildings (also while growing). */
     buildingRegen: 2,
     regenDelay: 8,

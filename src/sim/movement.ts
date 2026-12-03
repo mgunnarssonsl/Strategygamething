@@ -274,9 +274,12 @@ function separate(game: Game, units: Unit[]): void {
 
 /** Walking speed: the unit's own, or its group's pace while marching together. */
 export function moveSpeed(u: Unit): number {
-  const speed = (CONFIG.units[u.type].speed + itemBonus(u, 'speed')) * (1 - buffAmount(u, 'slow')) * (1 + buffAmount(u, 'howl')) * speedFactor(u);
+  // Effects on the unit (slows, Wild Howl, stances) scale the group's pace too: a howled group
+  // runs faster together, a slowed member falls behind. (The pace is set when the order is given.)
+  const factor = (1 - buffAmount(u, 'slow')) * (1 + buffAmount(u, 'howl')) * speedFactor(u);
+  const speed = (CONFIG.units[u.type].speed + itemBonus(u, 'speed')) * factor;
   const o = u.order;
-  if (o?.type === 'move' && o.pace) return Math.min(speed, o.pace);
-  if (o?.type === 'attackMove' && o.pace && o.targetId < 0) return Math.min(speed, o.pace);
+  if (o?.type === 'move' && o.pace) return Math.min(speed, o.pace * factor);
+  if (o?.type === 'attackMove' && o.pace && o.targetId < 0) return Math.min(speed, o.pace * factor);
   return speed;
 }
