@@ -166,7 +166,14 @@ export class Game {
         const s = spots[g];
         if (!s) return;
         for (let k = 0; k < copies; k++) {
-          const p = layout.image(k, s.x + 0.5, s.y + 0.5);
+          let p = layout.image(k, s.x + 0.5, s.y + 0.5);
+          // A turned spot (three-player maps) can land on rock or water: take the nearest open tile.
+          if (!game.nav.canStand(p.x, p.y, CONFIG.units[type].radius)) {
+            const c = layout.image(k, x, y);
+            const open = game.freeTilesAround({ tx: Math.floor(c.x) - 1, ty: Math.floor(c.y) - 1, w: 2, h: 2 }, 16);
+            const near = open.reduce<(typeof open)[number] | null>((a, b) => (!a || len(b.x + 0.5 - p.x, b.y + 0.5 - p.y) < len(a.x + 0.5 - p.x, a.y + 0.5 - p.y) ? b : a), null);
+            if (near) p = { x: near.x + 0.5, y: near.y + 0.5 };
+          }
           const u = game.addUnit(type, neutral, p.x, p.y);
           u.home = { x: p.x, y: p.y };
           u.camp = first + k;

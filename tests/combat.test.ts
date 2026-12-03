@@ -89,16 +89,19 @@ describe('damage and death', () => {
   it('destroying a building frees its tiles and refunds its queue', () => {
     const g = emptyGame(30, 20);
     g.player(1).gold = 1000;
+    g.player(1).wood = 1000;
     const rax = g.addBuilding('barracks', 1, 11, 8);
     g.issue({ type: 'train', player: 1, buildingId: rax.id, unit: 'guard' });
     g.step();
     expect(g.player(1).gold).toBe(1000 - GUARD.cost.gold);
+    expect(g.player(1).wood).toBe(1000 - GUARD.cost.wood);
     const ids = [0, 1, 2, 3, 4, 5].map((i) => g.addUnit('guard', 0, 5.5, 5.5 + i).id);
     g.issue({ type: 'attack', player: 0, units: ids, targetId: rax.id });
     const events: GameEvent[] = [];
     runUntil(g, () => (events.push(...g.drainEvents()), !g.building(rax.id)), 20 * 120);
     expect(events.some((e) => e.type === 'buildingDestroyed')).toBe(true);
     expect(g.player(1).gold).toBe(1000);
+    expect(g.player(1).wood).toBe(1000);
     expect(g.nav.passable(12, 9)).toBe(true);
   });
 });

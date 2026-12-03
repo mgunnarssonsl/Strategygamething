@@ -347,7 +347,14 @@ export class ComputerPlayer {
     if (plan) this.build(game, plan, workers, buildings, keeps, committed);
     this.resumeAbandoned(game, workers, buildings);
     this.repairDamage(game, workers, buildings, repairReserve);
-    this.trainArmy(game, army, buildings, keeps, reserve);
+    // A Keep under repair (badly hurt, no enemy near) comes before more soldiers: training leaves
+    // the repair a little gold and wood to run on.
+    const armyReserve = { ...reserve };
+    if (this.profile.repairs && keeps.some((k) => k.hp < k.maxHp * CONFIG.ai.repairBelow && !this.dangerAt(k, 10))) {
+      armyReserve.gold += CONFIG.ai.repairKeepGold;
+      armyReserve.wood += CONFIG.ai.repairKeepWood;
+    }
+    this.trainArmy(game, army, buildings, keeps, armyReserve);
     this.military(game, army, workers, buildings, keeps, game.player(P).gold - reserve.gold);
   }
 

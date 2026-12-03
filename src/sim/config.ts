@@ -86,7 +86,7 @@ export const CONFIG = {
       /** Vision radius in tiles. */
       sight: 8,
       pop: 2,
-      cost: { gold: 135, wood: 0 },
+      cost: { gold: 120, wood: 15 },
       trainSeconds: 20,
       trainedAt: 'barracks',
       requires: null,
@@ -108,7 +108,7 @@ export const CONFIG = {
       /** Vision radius in tiles. */
       sight: 9,
       pop: 2,
-      cost: { gold: 130, wood: 10 },
+      cost: { gold: 120, wood: 20 },
       trainSeconds: 18,
       trainedAt: 'barracks',
       /** Needs a completed Lumber Mill (bows need seasoned wood). */
@@ -2670,6 +2670,9 @@ export const CONFIG = {
     heroRetreatShare: 0.3,
     /** Repair a building below this share of its health, with this much gold spare. */
     repairBelow: 0.75,
+    /** While a Keep needs repair, army training leaves this much for it. */
+    repairKeepGold: 100,
+    repairKeepWood: 60,
     repairGold: 60,
     heroBackShare: 0.75,
     /** A raid lasts at most this long (seconds), with this many soldiers. */

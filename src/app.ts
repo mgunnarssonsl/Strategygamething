@@ -659,4 +659,4 @@ function frame(t: number): void {
 requestAnimationFrame(frame);
 
 // Debug/testing handle (used by automated browser checks).
-(window as unknown as { __rts: unknown }).__rts = { game, client, world, input, computer, screens, store, sound, host, session, get settings() { return settings; } };
+(window as unknown as { __rts: unknown }).__rts = { game, client, world, input, computer, computers, screens, store, sound, host, session, get settings() { return settings; } };
