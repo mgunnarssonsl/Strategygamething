@@ -112,10 +112,28 @@ describe('regrowth', () => {
     run(g, secondsToTicks(W.regenDelay - 1));
     expect(t.hp).toBe(half);
     run(g, secondsToTicks(11));
-    const perSecond = W.unitRegen + W.unitRegenShare * t.maxHp;
-    expect(t.hp).toBeGreaterThanOrEqual(half + perSecond * 9);
-    expect(t.hp).toBeLessThanOrEqual(half + perSecond * 12);
+    // A flat amount plus a share of health that grows with every second out of the fight.
+    const over = (n: number) => Array.from({ length: n }, (_, k) => W.unitRegen + Math.min(W.unitRegenShareMax, W.unitRegenShare + W.unitRegenRamp * k) * t.maxHp).reduce((a, b) => a + b, 0);
+    expect(t.hp).toBeGreaterThanOrEqual(half + over(9));
+    expect(t.hp).toBeLessThanOrEqual(half + over(12));
     expect(c.hp).toBe(c.maxHp / 2);
+  });
+
+  it('regrowth speeds up the longer a unit stays out of the fight, to a cap: a real break heals, a step back does not', () => {
+    const { g } = setup();
+    const t = g.addUnit('thornguard', 0, 20.5, 20.5);
+    t.hp = 1;
+    t.hurt = g.state.tick;
+    run(g, secondsToTicks(W.regenDelay + 1));
+    const a = t.hp;
+    run(g, secondsToTicks(1));
+    const early = t.hp - a; // one second just after the wait
+    run(g, secondsToTicks(40));
+    const b = t.hp;
+    run(g, secondsToTicks(1));
+    const late = t.hp - b; // one second, 40 s later
+    expect(late).toBeGreaterThan(early * 3);
+    expect(late).toBeLessThanOrEqual(W.unitRegen + W.unitRegenShareMax * t.maxHp + 1e-9);
   });
 
   it('being hit again restarts the wait; Deep Roots multiplies the rate', () => {

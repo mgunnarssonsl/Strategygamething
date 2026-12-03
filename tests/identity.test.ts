@@ -74,12 +74,19 @@ describe('Gore (Boar Rider)', () => {
     expect(r.momentum).toBe(0);
   });
 
-  it('a raised shield turns the Gore aside: the rider is staggered, the Sentinel keeps its feet', () => {
-    const { g, t, r } = duel('sentinel', 10);
-    t.stance = true;
-    g.issue({ type: 'attackMove', player: 0, units: [r.id], x: t.x + 3, y: t.y });
-    const ev = collect(g, 20 * 8, () => t.hp < t.maxHp);
+  it('a raised shield turns the Gore aside: an ordinary blow, the rider is staggered, the Sentinel keeps its feet', () => {
+    const blow = (stance: boolean) => {
+      const { g, t, r } = duel('sentinel', 10);
+      t.stance = stance;
+      g.issue({ type: 'attackMove', player: 0, units: [r.id], x: t.x + 3, y: t.y });
+      const ev = collect(g, 20 * 8, () => t.hp < t.maxHp);
+      return { g, t, r, ev, dmg: (ev.find((e) => e.type === 'hit' && e.id === t.id) as Extract<GameEvent, { type: 'hit' }>).damage };
+    };
+    const open = blow(false);
+    const { t, r, ev, dmg } = blow(true);
     expect(ev.some((e) => e.type === 'gore' && e.blocked)).toBe(true);
+    expect(open.ev.some((e) => e.type === 'gore' && !e.blocked)).toBe(true);
+    expect(dmg).toBeLessThan(open.dmg / 2); // no Gore multiplier, and Shield Stance armor on top
     expect(t.stun).toBe(0);
     expect(r.stun).toBeGreaterThan(secondsToTicks(G.blockedStun) - 3);
   });
@@ -151,5 +158,27 @@ describe('Warcry (Myrclan commit)', () => {
     const cry = CONFIG.hero.abilities.cry;
     expect(W.duration[0]).toBeLessThan(cry.duration[0]);
     expect(W.bonus[0]).toBeGreaterThan(cry.bonus[0]);
+  });
+});
+
+describe('Wild Howl (Thornwild rhythm)', () => {
+  it('nearby allies run faster and start regrowing sooner once out of the fight; it adds no damage', () => {
+    const g = emptyGame(40, 20);
+    g.player(0).faction = 'wild';
+    const h = g.addUnit('warden', 0, 10.5, 10.5);
+    initHero(g, h, 3, CONFIG.hero.xpForLevel[2], []);
+    const ally = g.addUnit('thornguard', 0, 12.5, 10.5);
+    const dmg = attackDamage(g, ally);
+    ally.hp = 100;
+    ally.hurt = g.state.tick;
+    g.issue({ type: 'cast', player: 0, units: [h.id], ability: 'howl', targetId: -1 });
+    run(g, 2);
+    const H = CONFIG.hero.abilities.howl;
+    expect(moveSpeed(ally)).toBeCloseTo(CONFIG.units.thornguard.speed * (1 + H.bonus[1]), 5);
+    expect(attackDamage(g, ally)).toBe(dmg);
+    // Regrowing after the short wait, well before the usual one.
+    run(g, secondsToTicks(CONFIG.wild.howlRegenDelay + 1.5));
+    expect(ally.hp).toBeGreaterThan(100);
+    expect(CONFIG.wild.howlRegenDelay).toBeLessThan(CONFIG.wild.regenDelay);
   });
 });

@@ -16,7 +16,7 @@
 // - Damage = raw x type multiplier (attack type vs armor type, see
 //   CONFIG.combat.typeTable), then reduced by armor.
 
-import { braceFactor, braces, cleave, endureFactor, goreImpact, gores, primed, updateMomentum, versusBonus } from './myrclan';
+import { braceFactor, braces, cleave, endureFactor, goreImpact, gores, primed, shieldBlocks, updateMomentum, versusBonus } from './myrclan';
 import { CONFIG, secondsToTicks, TICK_SECONDS, type AttackType, type UnitType } from './config';
 import type { Game } from './game';
 import { distToRect } from './movement';
@@ -342,7 +342,9 @@ export function updateCombat(game: Game, units: Unit[]): void {
     u.fought = game.state.tick;
     const gore = primed(u) && t.kind === 'unit';
     u.momentum = 0;
-    const damage = attackDamage(game, u) * versusBonus(u, t) * (gore ? CONFIG.myr.gore.damage : 1);
+    // A Gore into a raised shield lands as an ordinary blow (the rider is staggered instead).
+    const blocked = gore && shieldBlocks(t as Unit, u);
+    const damage = attackDamage(game, u) * versusBonus(u, t) * (gore && !blocked ? CONFIG.myr.gore.damage : 1);
     if (def.projectileSpeed > 0) launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
     else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type, splash: def.splash, gore });
   }

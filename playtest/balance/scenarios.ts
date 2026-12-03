@@ -14,7 +14,7 @@ import { FACTION, type FactionId } from '../../src/sim/factions';
 import type { Game } from '../../src/sim/game';
 import type { Unit } from '../../src/sim/types';
 import { emptyGame } from '../../tests/helpers';
-import { initHero } from '../../src/sim/hero';
+import { castProblem, initHero } from '../../src/sim/hero';
 import type { AbilityId } from '../../src/sim/config';
 
 const SEEDS = (process.env.SEEDS || '1,2,3,4,5,6').split(',').map(Number);
@@ -125,10 +125,12 @@ if (want('burst')) {
 // hero at level 2), equal cost, head on. Each hero uses its rallying cry once, at first contact,
 // as a player would when committing. Measures the outcome, how front-loaded each side's damage
 // is, and (Crown only) a counterattack timed for after the Myrclan cry.
-const HERO: Record<FactionId, { type: UnitType; cry: AbilityId }> = {
-  crown: { type: 'hero', cry: 'cry' },
-  myr: { type: 'chieftain', cry: 'warcry' },
-  wild: { type: 'warden', cry: 'howl' },
+// Each hero's fighting kit: its rallying cry (Thornwild's Wild Howl is for breaking off, so it
+// has none in a stand-up fight) and its first ability, used whenever ready.
+const HERO: Record<FactionId, { type: UnitType; cry: AbilityId | null; q: AbilityId }> = {
+  crown: { type: 'hero', cry: 'cry', q: 'hammer' },
+  myr: { type: 'chieftain', cry: 'warcry', q: 'gorecharge' },
+  wild: { type: 'warden', cry: null, q: 'entangle' },
 };
 function heroFor(g: Game, owner: number, f: FactionId, x: number, y: number, level: number): Unit {
   const h = g.addUnit(HERO[f].type, owner, x, y);
@@ -163,11 +165,29 @@ function clash(a: FactionId, b: FactionId, seed: number, mirror: boolean, noCry 
         const f = p === 0 ? L : R;
         const mine = alive(g, p === 0 ? pl : pr), theirs = alive(g, p === 0 ? pr : pl);
         const engaged = mine.filter((u) => !u.hero && theirs.some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 2)).length;
-        if (!cried[p] && noCry === f) cried[p] = true;
+        if (!cried[p] && (noCry === f || !HERO[f].cry)) cried[p] = true;
+        // The first ability whenever it is ready: at the sturdiest enemy (or where they bunch).
+        if (t % 10 === 0 && g.state.entities[h.id] && h.order?.type !== 'cast' && theirs.length) {
+          const q = HERO[f].q;
+          const def = CONFIG.hero.abilities[q];
+          const tgt = theirs.filter((e) => Math.hypot(e.x - h.x, e.y - h.y) <= def.range + 1).sort((a, b) => b.hp - a.hp)[0];
+          if (tgt && !castProblem(g, h, q, def.target === 'enemy' ? tgt.id : -1, tgt.x, tgt.y))
+            g.issue({ type: 'cast', player: p, units: [h.id], ability: q, targetId: def.target === 'enemy' ? tgt.id : -1, x: tgt.x, y: tgt.y });
+        }
+        // Slingers lay Briar Patches by the computer's rule: on two or more melee enemies close by.
+        if (t % 10 === 0)
+          for (const sl of mine.filter((u) => u.type === 'slinger' && (u.ready.briarpatch ?? 0) <= g.state.tick && u.order?.type !== 'skill')) {
+            const ch = theirs.filter((e) => CONFIG.units[e.type].attack.range < 1.5 && Math.hypot(e.x - sl.x, e.y - sl.y) < CONFIG.ai.briarRange);
+            if (ch.length < 2) continue;
+            const cx = ch.reduce((a, e) => a + e.x, 0) / ch.length, cy = ch.reduce((a, e) => a + e.y, 0) / ch.length;
+            if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) continue;
+            g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'briarpatch', targetId: -1, x: cx, y: cy });
+            g.issue({ type: 'attackMove', player: p, units: [sl.id], x: p === 0 ? 50 : 6, y: 13, queued: true });
+          }
         // Crown waiting out the Warcry: its own cry once Myrclan's warriors are winded.
         const waitFor = punish === f && !theirs.some((e) => e.buffs.some((b) => b.kind === 'winded'));
         if (!cried[p] && engaged >= 3 && !waitFor && g.state.entities[h.id]) {
-          g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry, targetId: -1 });
+          g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry!, targetId: -1 });
           cried[p] = true;
         }
       }
@@ -191,7 +211,7 @@ function clash(a: FactionId, b: FactionId, seed: number, mirror: boolean, noCry 
 }
 if (want('clash')) {
   say('## Early clash: tier-I armies with their level-2 hero\n');
-  say('5 line infantry + 4 ranged + the frontline hero (level 2) per side, head on; each hero uses its rallying cry once three of its soldiers are in melee contact. Sides mirrored. Value left at wood 0.7. Peak = a side\'s best 5-second window of damage divided by its average 5 seconds of the fight (1.0 = perfectly even; higher = burstier).\n');
+  say('5 line infantry + 4 ranged + the frontline hero (level 2) per side, head on; each hero uses its rallying cry once three of its soldiers are in melee contact (Thornwild\'s Wild Howl is for breaking off: not used) and its first ability whenever ready; Slingers lay Briar Patches by the computer\'s rule. Sides mirrored. Value left at wood 0.7. Peak = a side\'s best 5-second window of damage divided by its average 5 seconds of the fight (1.0 = perfectly even; higher = burstier).\n');
   say('| match-up | first wins | value left (first / second) | damage peak (first / second) |');
   say('|---|---|---|---|');
   for (const [a, b] of [['crown', 'myr'], ['crown', 'wild'], ['myr', 'wild']] as Array<[FactionId, FactionId]>) {
@@ -206,6 +226,94 @@ if (want('clash')) {
     const rs = SEEDS.flatMap((sd) => [clash(a, b, sd, false, noCry, punish), clash(a, b, sd, true, noCry, punish)]);
     say(`| ${lab} | ${rs.filter((r) => r.a > r.b).length}/${rs.length} | ${pct(avg(rs.map((r) => r.a)))} / ${pct(avg(rs.map((r) => r.b)))} | ${avg(rs.map((r) => r.burstA)).toFixed(2)} / ${avg(rs.map((r) => r.burstB)).toFixed(2)} |`);
   }
+  say('');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Thornwild's rhythm with full kits: 5 line + 4 ranged + a level-3 hero per side, heroes using their
+// first ability whenever ready and their cry at contact. Thornwild either stands and fights, or
+// fights until it has lost a third of its health, then breaks off (Wild Howl, Slingers seed Briar
+// Patches across the chase), regrows for 35 s at home and comes back; up to four rounds. The enemy
+// either holds the field between rounds or chases the withdrawal.
+function kit(g: Game, p: number, f: FactionId, h: Unit, mine: Unit[], theirs: Unit[], tick: number, cry: boolean) {
+  if (tick % 10 !== 0 || !theirs.length) return;
+  if (g.state.entities[h.id] && h.order?.type !== 'cast') {
+    const q = HERO[f].q, def = CONFIG.hero.abilities[q];
+    const tgt = theirs.filter((e) => Math.hypot(e.x - h.x, e.y - h.y) <= def.range + 1).sort((a, b) => b.hp - a.hp)[0];
+    if (tgt && !castProblem(g, h, q, def.target === 'enemy' ? tgt.id : -1, tgt.x, tgt.y))
+      g.issue({ type: 'cast', player: p, units: [h.id], ability: q, targetId: def.target === 'enemy' ? tgt.id : -1, x: tgt.x, y: tgt.y });
+    const engaged = mine.filter((u) => !u.hero && theirs.some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 2)).length;
+    if (cry && HERO[f].cry && engaged >= 3 && !castProblem(g, h, HERO[f].cry!, -1)) g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry!, targetId: -1 });
+  }
+}
+function seedBriar(g: Game, p: number, sl: Unit, theirs: Unit[], home: number) {
+  if ((sl.ready.briarpatch ?? 0) > g.state.tick || sl.order?.type === 'skill') return;
+  const ch = theirs.filter((e) => CONFIG.units[e.type].attack.range < 1.5 && Math.hypot(e.x - sl.x, e.y - sl.y) < 6);
+  if (ch.length < 2) return;
+  const cx = ch.reduce((a, e) => a + e.x, 0) / ch.length, cy = ch.reduce((a, e) => a + e.y, 0) / ch.length;
+  if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) return;
+  g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'briarpatch', targetId: -1, x: cx, y: cy });
+  g.issue({ type: 'move', player: p, units: [sl.id], x: home, y: 14, queued: true });
+}
+function campaign(enemy: FactionId, mode: 'stand' | 'rhythm', chase: boolean, seed: number, regrow = true) {
+  return withConfig(
+    [
+      [CONFIG.wild, 'unitRegen', regrow ? CONFIG.wild.unitRegen : 0],
+      [CONFIG.wild, 'unitRegenShare', regrow ? CONFIG.wild.unitRegenShare : 0],
+    ],
+    () => {
+      const g = arena('wild', enemy, 64, 30);
+      const roles = ['melee', 'ranged', 'melee', 'ranged', 'melee', 'melee', 'ranged', 'ranged', 'melee'];
+      const units = (f: FactionId) => roles.map((r) => (FACTION[f].units as Record<string, string>)[r] as UnitType);
+      const hw = heroFor(g, 0, 'wild', 8, 14, 3), he = heroFor(g, 1, enemy, 56, 14, 3);
+      const w = [...place(g, 0, units('wild'), 6, 10, 3, seed), hw];
+      const e = [...place(g, 1, units(enemy), 58, 10, 3, seed, true), he];
+      const hp0 = w.reduce((a, u) => a + u.maxHp, 0);
+      const go = () => g.issue({ type: 'attackMove', player: 0, units: ids(alive(g, w)), x: 60, y: 14 });
+      go();
+      g.issue({ type: 'attackMove', player: 1, units: ids(e), x: 32, y: 14 });
+      let phase: 'fight' | 'away' = 'fight', since = 0, rounds = 1, fightHp = hp0;
+      for (let t = 0; t < 20 * 300 && !gone(g, w, e)(); t++) {
+        g.step();
+        const W = alive(g, w), E = alive(g, e);
+        kit(g, 1, enemy, he, E, W, t, true);
+        if (phase === 'fight') {
+          kit(g, 0, 'wild', hw, W, E, t, false);
+          const hp = W.reduce((a, u) => a + u.hp, 0);
+          const contact = W.some((u) => E.some((x) => Math.hypot(x.x - u.x, x.y - u.y) < 6));
+          if (mode === 'rhythm' && rounds < 4 && contact && hp < fightHp * 0.67) {
+            phase = 'away';
+            since = t;
+            if (g.state.entities[hw.id] && !castProblem(g, hw, 'howl', -1)) g.issue({ type: 'cast', player: 0, units: [hw.id], ability: 'howl', targetId: -1 });
+            for (const u of W) {
+              if (u.type === 'slinger') seedBriar(g, 0, u, E, 2);
+              if (u.order?.type !== 'skill') g.issue({ type: 'move', player: 0, units: [u.id], x: 2, y: 14, queued: !!u.hero && u.order?.type === 'cast' });
+            }
+            if (chase) g.issue({ type: 'attackMove', player: 1, units: ids(E), x: 2, y: 14 });
+            else g.issue({ type: 'move', player: 1, units: ids(E), x: 40, y: 14 });
+          }
+        } else if (t - since >= 20 * 35) {
+          phase = 'fight';
+          rounds++;
+          fightHp = W.reduce((a, u) => a + u.hp, 0);
+          go();
+          if (!chase) g.issue({ type: 'attackMove', player: 1, units: ids(E), x: 20, y: 14 });
+        } else if (chase && t % 10 === 0) for (const u of W) if (u.type === 'slinger') seedBriar(g, 0, u, E, 2);
+      }
+      return { w: left(g, w, 0.7), e: left(g, e, 0.7), rounds };
+    },
+  );
+}
+if (want('campaign')) {
+  say('## Thornwild rhythm with full kits\n');
+  say('5 line + 4 ranged + level-3 hero per side, heroes use their first ability whenever ready (and Crown/Myrclan their cry at contact). Rhythm: Thornwild breaks off after losing a third of its health in a round (Wild Howl, Briar Patches across the chase), regrows 35 s, returns; up to 4 rounds. Value left at wood 0.7; sides not mirrored (Thornwild starts west).\n');
+  say('| enemy | Thornwild plays | enemy between rounds | regrowth | Thornwild wins | value left wild / enemy | rounds |');
+  say('|---|---|---|---|---|---|---|');
+  for (const enemy of ['crown', 'myr'] as FactionId[])
+    for (const [mode, chase, regrow] of [['stand', false, true], ['rhythm', false, true], ['rhythm', false, false], ['rhythm', true, true]] as Array<['stand' | 'rhythm', boolean, boolean]>) {
+      const rs = SEEDS.map((sd) => campaign(enemy, mode, chase, sd, regrow));
+      say(`| ${enemy} | ${mode === 'stand' ? 'stands and fights' : 'breaks off and returns'} | ${mode === 'stand' ? '-' : chase ? 'chases' : 'holds the field'} | ${regrow ? 'on' : 'off'} | ${rs.filter((r) => r.w > r.e).length}/${rs.length} | ${pct(avg(rs.map((r) => r.w)))} / ${pct(avg(rs.map((r) => r.e)))} | ${f1(avg(rs.map((r) => r.rounds)))} |`);
+    }
   say('');
 }
 

@@ -270,6 +270,9 @@ function cast(game: Game, u: Unit, ability: AbilityId, t: Unit | null, at: { x: 
     case 'rally':
       for (const a of game.units()) if (a.owner === u.owner && !a.hidden && len(a.x - u.x, a.y - u.y) <= def.radius) addBuff(a, 'cry', until, def.bonus[r]);
       break;
+    case 'howl':
+      for (const a of game.units()) if (a.owner === u.owner && !a.hidden && len(a.x - u.x, a.y - u.y) <= def.radius) addBuff(a, 'howl', until, def.bonus[r]);
+      break;
     case 'frenzy':
       for (const a of game.units()) if (a.owner === u.owner && !a.hidden && len(a.x - u.x, a.y - u.y) <= def.radius) addBuff(a, 'frenzy', until, def.bonus[r]);
       break;

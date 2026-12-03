@@ -16,7 +16,7 @@ export type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified' | 'hero';
 
 /** Relative weights of the soldier types a computer player aims to field. */
 /** What an ability does (several abilities can share an effect with their own numbers). */
-export type AbilityEffect = 'bolt' | 'rally' | 'heal' | 'area' | 'burn' | 'mark' | 'slow' | 'ward' | 'reveal' | 'dash' | 'endure' | 'pierce' | 'trap' | 'mist' | 'bog' | 'spirits' | 'frenzy';
+export type AbilityEffect = 'bolt' | 'rally' | 'heal' | 'area' | 'burn' | 'mark' | 'slow' | 'ward' | 'reveal' | 'dash' | 'endure' | 'pierce' | 'trap' | 'mist' | 'bog' | 'spirits' | 'frenzy' | 'howl';
 export type ArmyMix = { guard: number; archer: number; lancer: number; cleric: number; mangonel: number };
 /** How a strategic style shifts a difficulty profile (timings multiply, counts add). */
 export type StyleAdjust = {
@@ -1212,11 +1212,14 @@ export const CONFIG = {
         damage: [0, 0, 0], stun: [0, 0, 0], duration: [15, 15, 15], bonus: [4, 6, 8], heal: [0, 0, 0], projectileSpeed: 0,
         desc: 'Covers one of your units in bark: extra armor for a while.',
       },
+      // Wild Howl (Thornwild's rhythm): nearby allies move bonus[] faster for duration[], and
+      // while it lasts their regrowth needs only CONFIG.wild.howlRegenDelay quiet seconds
+      // (still never while hurt or fighting). For breaking off, and for coming back.
       howl: {
-        effect: 'rally' as AbilityEffect,
+        effect: 'howl' as AbilityEffect,
         name: 'Wild Howl', hero: 'warden', hotkey: 'E', learnLevel: 3, target: 'none', range: 0, radius: 8, mana: 65, cooldown: 30,
-        damage: [0, 0, 0], stun: [0, 0, 0], duration: [12, 12, 12], bonus: [0.15, 0.25, 0.35], heal: [0, 0, 0], projectileSpeed: 0,
-        desc: 'Nearby allies fight harder for a while.',
+        damage: [0, 0, 0], stun: [0, 0, 0], duration: [8, 8, 8], bonus: [0.3, 0.35, 0.4], heal: [0, 0, 0], projectileSpeed: 0,
+        desc: 'Nearby allies run faster for 8 seconds, and start regrowing as soon as they are out of the fight.',
       },
       thornrain: {
         effect: 'area' as AbilityEffect,
@@ -1502,8 +1505,8 @@ export const CONFIG = {
      * lands for `damage` times normal and dazes the target for `stun` seconds (half on
      * heroes). The rider is then winded for `windedSeconds`: slower to move and strike
      * and easier to hurt. Standing still bleeds the run-up away at `decay` tiles a second.
-     * A Gore into a raised shield (Shield Stance, a Brace facing it) staggers the rider
-     * for `blockedStun` seconds instead of its target.
+     * A Gore into a raised shield (Shield Stance, a Brace facing it) lands as an ordinary
+     * blow and staggers the rider for `blockedStun` seconds instead of its target.
      */
     /** Seconds a Warcry's frenzy leaves its warriors winded once it ends. */
     frenzyWinded: 3,
@@ -1514,11 +1517,17 @@ export const CONFIG = {
   wild: {
     /** Health per second a unit regrows once it has neither been hurt nor fought for regenDelay seconds... */
     unitRegen: 1.0,
-    /** ...plus this share of its maximum health per second. */
+    /** ...plus this share of its maximum health per second, rising by unitRegenRamp for every
+     *  further second it stays out of the fight, up to unitRegenShareMax: a real break heals,
+     *  a step back does not. */
     unitRegenShare: 0.003,
+    unitRegenRamp: 0.0005,
+    unitRegenShareMax: 0.02,
     /** The same for buildings (also while growing). */
     buildingRegen: 2,
     regenDelay: 8,
+    /** Under a Wild Howl, regrowth waits only this long after being hurt or fighting. */
+    howlRegenDelay: 2,
     /** Deep Roots research multiplies regrowth by this. */
     deepRootsFactor: 1.5,
     /** Planted buildings take this much longer than their listed build time... */
@@ -2645,6 +2654,9 @@ export const CONFIG = {
     frenzyContact: 2,
     /** Thornwild: Slingers seed a Briar Patch on two or more melee enemies this close. */
     briarRange: 4,
+    /** Thornwild: Wild Howl when the army is called home, or this many nearby allies are below howlHurt health. */
+    howlHurt: 0.5,
+    howlHurtCount: 3,
     /** Any faction: cavalry runs down fleeing enemies below this share of health, this close. */
     pursueShare: 0.35,
     pursueRange: 7,

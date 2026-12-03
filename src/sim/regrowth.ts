@@ -19,9 +19,15 @@ export function updateRegrowth(game: Game): void {
     return p && p.faction === 'wild' && researched(game, owner, 'deeproots') ? CONFIG.wild.deepRootsFactor : 1;
   };
   for (const u of game.units()) {
-    if (u.hp >= u.maxHp || u.hurt > quiet || u.fought > quiet || u.hidden) continue;
+    // Under a Wild Howl the wait is shorter (it is still a wait: never while hurt or fighting).
+    const q = u.buffs.some((b) => b.kind === 'howl') ? tick - CONFIG.wild.howlRegenDelay * TICK_RATE : quiet;
+    if (u.hp >= u.maxHp || u.hurt > q || u.fought > q || u.hidden) continue;
     const r = regenRate('unit', u.type);
-    if (r > 0) u.hp = Math.min(u.maxHp, u.hp + (r + CONFIG.wild.unitRegenShare * u.maxHp) * boost(u.owner));
+    if (r <= 0) continue;
+    const W = CONFIG.wild;
+    const out = (tick - Math.max(u.hurt, u.fought)) / TICK_RATE - W.regenDelay; // seconds past the wait
+    const share = Math.min(W.unitRegenShareMax, W.unitRegenShare + W.unitRegenRamp * Math.max(0, out));
+    u.hp = Math.min(u.maxHp, u.hp + (r + share * u.maxHp) * boost(u.owner));
   }
   for (const b of game.buildings()) {
     if (b.hp >= b.maxHp || b.hurt > quiet) continue;

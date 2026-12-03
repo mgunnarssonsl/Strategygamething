@@ -124,7 +124,7 @@ export function eventCues(events: GameEvent[], ctx: CueContext): CueHit[] {
       case 'cast': {
         if (!mine(e.player) && !seen(e.x, e.y)) break;
         const fx = CONFIG.hero.abilities[e.ability].effect;
-        at(fx === 'rally' || fx === 'frenzy' ? 'horn' : fx === 'heal' ? 'heal' : fx === 'burn' ? 'boom' : 'spell', e.x, e.y);
+        at(fx === 'rally' || fx === 'frenzy' || fx === 'howl' ? 'horn' : fx === 'heal' ? 'heal' : fx === 'burn' ? 'boom' : 'spell', e.x, e.y);
         break;
       }
       case 'heal':

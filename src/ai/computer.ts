@@ -1117,6 +1117,14 @@ export class ComputerPlayer {
           if (h.hp < h.maxHp * 0.7 && tryCast(ability, -1)) break;
           continue;
         }
+        // Thornwild's Wild Howl when breaking off: the army was just called home, or several
+        // nearby allies are badly hurt with enemies on them (run, and start regrowing sooner).
+        if (def.effect === 'howl') {
+          const hurtNear = allies.filter((a) => !a.hero && a.hp < a.maxHp * CONFIG.ai.howlHurt).length;
+          const leaving = game.state.tick - this.waveEnded < secondsToTicks(3);
+          if ((leaving || hurtNear >= CONFIG.ai.howlHurtCount) && tryCast(ability, -1)) break;
+          continue;
+        }
         // Myrclan's Warcry at the moment of commitment: once the line is actually in contact,
         // not on sight (the frenzy is short and leaves everyone winded).
         if (def.effect === 'frenzy') {

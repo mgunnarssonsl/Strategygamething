@@ -267,6 +267,8 @@ export const isMyrUnit = (t: Unit['type']) => unitFaction(t) === 'myr';
 // turns the Gore aside: the rider is staggered instead of its target.
 
 export const gores = (t: Unit['type']) => CONFIG.myr.gore.units.includes(t);
+/** A raised shield facing the attacker: Shield Stance, or a Tusk Sentinel's Brace toward it. */
+export const shieldBlocks = (t: Unit, from: { x: number; y: number }) => t.stance && (!braces(t) || braceFactor(t, from) < 1);
 export const winded = (u: Unit) => u.buffs.some((b) => b.kind === 'winded');
 export const primed = (u: Unit) => gores(u.type) && u.momentum >= CONFIG.myr.gore.runUp;
 
@@ -284,9 +286,9 @@ export function updateMomentum(u: Unit): void {
 /** A primed blow landed on `t` (still alive): daze it, wind the rider, show the impact. */
 export function goreImpact(game: Game, u: Unit, t: Unit | null, x: number, y: number): void {
   const g = CONFIG.myr.gore;
-  // A raised shield (Shield Stance, or a Brace facing the rider) takes the blow: the rider is
-  // the one staggered, and the shield-bearer keeps its feet.
-  const blocked = !!t && t.stance && (!braces(t) || braceFactor(t, u) < 1);
+  // A raised shield (Shield Stance, or a Brace facing the rider) takes the blow: it lands as an
+  // ordinary one (see combat), the rider is the one staggered, and the shield-bearer keeps its feet.
+  const blocked = !!t && shieldBlocks(t, u);
   if (t && game.state.entities[t.id] && !blocked) {
     interrupt(game, t);
     t.stun = Math.max(t.stun, secondsToTicks(g.stun * (t.hero ? 0.5 : 1)));

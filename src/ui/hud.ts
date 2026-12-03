@@ -93,7 +93,7 @@ export function unitStatus(game: Game, u: Unit): string {
   }
 }
 
-const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', frenzy: 'Frenzy' } as const;
+const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', frenzy: 'Frenzy', howl: 'Wild Howl' } as const;
 
 interface ActionDef {
   id: Action;
