@@ -1,0 +1,6 @@
+{"tag": "abilities-812f325", "commit": "812f325", "date": "2026-12-06T18:34:41Z",
+ "matches": "crown-wild crown-myr wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "3,4,5", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": null,
+ "mappatch": null}
