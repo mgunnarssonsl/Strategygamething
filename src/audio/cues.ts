@@ -166,9 +166,10 @@ export function eventCues(events: GameEvent[], ctx: CueContext): CueHit[] {
         if (e.phase === 'cancel' || (!mine(e.player) && !seen(e.x, e.y))) break;
         const sk = e.skill;
         if (sk === 'aim') at(e.phase === 'start' ? 'aimClick' : 'musket', e.x, e.y);
-        else if ((sk === 'charge' || sk === 'leap' || sk === 'pounce') && e.phase === 'start') at('growl', e.x, e.y);
-        else if (sk === 'shift' || sk === 'root' || sk === 'barkshield' || sk === 'briarpatch') at('shimmer', e.x, e.y);
-        else if (sk === 'stance') at('clash', e.x, e.y);
+        else if ((sk === 'charge' || sk === 'leap' || sk === 'pounce' || sk === 'antlercharge' || sk === 'lancecharge' || sk === 'bellow') && e.phase === 'start') at('growl', e.x, e.y);
+        else if (sk === 'bellow' && e.phase === 'fire') at('growl', e.x, e.y);
+        else if (['shift', 'root', 'barkshield', 'volley', 'lifelink', 'graspingroots', 'takeroot', 'rescue', 'tonic', 'scent', 'huntmark', 'spyglass'].includes(sk) && e.phase === 'fire') at('shimmer', e.x, e.y);
+        else if ((sk === 'stance' || sk === 'shieldwall' || sk === 'deploy' || sk === 'longshot')) at('clash', e.x, e.y);
         break;
       }
       case 'cantOrder':

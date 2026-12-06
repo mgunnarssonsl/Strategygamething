@@ -6,7 +6,7 @@
 import { buildableFor, buildingRole, isHall, isWorker } from '../sim/factions';
 import type { World3D } from '../render3d/world';
 import { CONFIG, type AbilityId, type BuildingType, type HeroType, type ItemId, type ResearchId, type SkillId, type SpecId, type UnitType } from '../sim/config';
-import { animalFor, isMounted, skillsOf, specOptions } from '../sim/elite';
+import { animalFor, isMounted, skillsOf, specializeProblem, specOptions } from '../sim/elite';
 import { abilitiesOf } from '../sim/hero';
 import { canAfford, checkPlacement, shortfall, snapFootprint } from '../sim/construction';
 import type { Game } from '../sim/game';
@@ -608,9 +608,10 @@ export class InputController {
       return;
     }
     if (name.startsWith('spec:')) {
+      // One soldier, never the whole group: the most experienced one that can.
       const into = name.slice(5) as SpecId;
-      const units = this.ownSelectedUnits().filter((u) => specOptions(u.type).includes(into));
-      if (units.length) this.game.issue({ type: 'specialize', player, units: units.map((u) => u.id), into });
+      const v = this.specCandidate(into);
+      if (v) this.specializeUnit(v.id, into);
       return;
     }
     if (name === 'mount') {
@@ -700,6 +701,23 @@ export class InputController {
     this.rig.centerOn(h.x, h.y);
   }
 
+  /**
+   * The soldier a specialization button sends: among the selected units that could become
+   * `into`, one that can right now (most experience first, then lowest id), else the most
+   * experienced (so the button can say why not).
+   */
+  specCandidate(into: SpecId): Unit | undefined {
+    const from = this.ownSelectedUnits()
+      .filter((u) => specOptions(u.type).includes(into) && u.order?.type !== 'specialize')
+      .sort((a, b) => b.xp - a.xp || a.id - b.id);
+    return from.find((u) => !specializeProblem(this.game, u, into)) ?? from[0];
+  }
+
+  /** Send one veteran to specialize (it walks to the building and pays there). */
+  specializeUnit(id: number, into: SpecId): void {
+    this.game.issue({ type: 'specialize', player: this.client.player, units: [id], into });
+  }
+
   /** The hero whose abilities and items the command card shows. */
   activeHero(): Unit | undefined {
     return this.ownSelectedUnits().find((u) => u.hero);
@@ -777,11 +795,14 @@ export class InputController {
     // Unit skills, specializations and mounting (when no hero claims the key).
     if (!this.activeHero() && !this.selectedWorkers().length) {
       const sel = this.ownSelectedUnits();
-      for (const s of new Set(sel.flatMap((u) => skillsOf(u.type)))) {
-        if (k === CONFIG.skills[s].hotkey.toLowerCase()) {
-          this.action(`skill:${s}`);
-          return;
-        }
+      // Every skill on this key: those without a target fire for their own users; the first
+      // targeted one (if any) asks for its target. (Role keys keep ordinary troops apart.)
+      const onKey = [...new Set(sel.flatMap((u) => skillsOf(u.type)))].filter((s) => k === CONFIG.skills[s].hotkey.toLowerCase());
+      if (onKey.length) {
+        for (const s of onKey) if (CONFIG.skills[s].target === 'none') this.action(`skill:${s}`);
+        const aimed = onKey.find((s) => CONFIG.skills[s].target !== 'none');
+        if (aimed) this.action(`skill:${aimed}`);
+        return;
       }
       for (const sp of new Set(sel.flatMap((u) => specOptions(u.type)))) {
         if (k === CONFIG.specialize[sp].hotkey.toLowerCase()) {

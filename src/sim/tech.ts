@@ -9,6 +9,7 @@ import { itemBonus } from './items';
 import type { Game } from './game';
 import type { Building, Unit } from './types';
 import { stanceArmor, vetArmor, vetDamageFactor } from './elite';
+import { modeArmor, modeRange } from './troopskills';
 
 
 export function researched(game: Game, player: number, id: ResearchId): boolean {
@@ -70,7 +71,7 @@ export function armorValue(game: Game, t: Unit | Building): number {
   if (upgradesArmor(t.type)) a += CONFIG.tech.armorBonus * levels(game, t.owner, upgrades(game, t.owner).armor);
   if (t.hero && isHeroType(t.type)) a += CONFIG.heroTypes[t.type].armorPerLevel * (t.hero.level - 1) + itemBonus(t, 'armor');
   const winded = t.buffs.some((b) => b.kind === 'winded') ? CONFIG.myr.gore.windedArmor : 0;
-  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t) + winded;
+  return a + buffAmount(t, 'ward') + vetArmor(t) + stanceArmor(t) + modeArmor(t) + winded;
 }
 
 /** A player's research, by what it does (their faction's names). */
@@ -100,7 +101,7 @@ export function typeMultiplier(attack: AttackType, armor: ArmorType): number {
 export function attackRange(game: Game, u: Unit): number {
   const r = CONFIG.units[u.type].attack.range;
   const f = FACTION[game.state.players[u.owner]?.faction ?? 'crown'];
-  return u.type === f.rangeUnit && researched(game, u.owner, f.upgrades.range) ? r + CONFIG.tech.longbowRange : r;
+  return (u.type === f.rangeUnit && researched(game, u.owner, f.upgrades.range) ? r + CONFIG.tech.longbowRange : r) + modeRange(u);
 }
 
 /** Health a Cleric's prayer restores. */

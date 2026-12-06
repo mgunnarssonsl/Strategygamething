@@ -90,9 +90,17 @@ export interface HeroState {
  * more damage. slow: moves and attacks amount slower. ward: +amount armor.
  * root: held in place. shield: bark that soaks up `amount` damage.
  */
+/**
+ * Troop abilities (sim/troopskills.ts) add: volley (amount = thorn throws left), link (a Mender's
+ * Life Link: amount = health still to share), linked (amount = the linking Mender's id), hunted
+ * (amount = the player hunting it), hunting (a wolf on the hunt: amount = the prey's id) and
+ * scent (amount = the player who can see it through fog).
+ */
+export type BuffKind = 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy' | 'howl' | 'volley' | 'link' | 'linked' | 'hunted' | 'hunting' | 'scent';
+
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */
-  kind: 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy' | 'howl';
+  kind: BuffKind;
   until: number;
   amount: number;
 }
@@ -349,6 +357,17 @@ export interface Unit extends EntityBase {
   stance: boolean;
   /** A charge, leap or pounce in progress: moving in a straight line, nothing else. */
   dash: Dash | null;
+  /** A toggled troop mode (Take Root, Longshot, Brace Frame, Shield Wall, Prowl), else null. */
+  mode: UnitMode | null;
+}
+
+/** setup: getting into it (no bonus yet); on: in effect; packing: getting out (then null). */
+export interface UnitMode {
+  skill: SkillId;
+  phase: 'setup' | 'on' | 'packing';
+  /** Tick the current phase began, and the tick setup or packing ends. */
+  start: number;
+  until: number;
 }
 
 export interface Dash {
@@ -407,6 +426,9 @@ export interface Projectile {
   attackType: AttackType;
   /** Stun applied on hit, in ticks. */
   stun: number;
+  /** Slow applied on hit (share), and for how many ticks (Thorn Volley, Barbed Javelin). */
+  slow?: number;
+  slowTicks?: number;
   /**
    * Area damage radius. A projectile with splash flies to a fixed ground
    * point (where the target stood at launch) instead of homing.

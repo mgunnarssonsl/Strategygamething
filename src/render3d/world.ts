@@ -9,12 +9,12 @@ import { woodCarry } from '../sim/tech';
 import { teamColor } from '../ui/view';
 import * as THREE from 'three';
 import type { ClientState } from '../input/client';
-import { CONFIG, isHeroType, secondsToTicks, type BuildingType, type MountedType } from '../sim/config';
+import { CONFIG, isHeroType, secondsToTicks, type BuildingType, type MountedType, type SkillId } from '../sim/config';
 import { buildingFaction, isWorker, unitRole } from '../sim/factions';
 import type { PlacementCheck } from '../sim/construction';
 import type { Game } from '../sim/game';
 import { hash2, valueNoise } from '../sim/rng';
-import type { Building, Entity, Footprint, GameEvent, GroundItem, ResourceNode, Unit } from '../sim/types';
+import type { Building, BuffKind, Entity, Footprint, GameEvent, GroundItem, ResourceNode, Unit } from '../sim/types';
 import { TERRAIN } from '../sim/types';
 import { CameraRig } from './cameraRig';
 import { FogTexture, withFog } from './fog';
@@ -826,11 +826,52 @@ export class World3D {
           case 'mount':
             this.burst(e.x, 0.6, e.y, 8, '#f0d27a', 1.0, now);
             break;
-          case 'briarpatch':
-            // Seeds burst into a thicket at the spot.
-            this.burst(e.x, 0.3, e.y, 30, '#5f8a2a', 2.4, now);
-            this.burst(e.x, 0.6, e.y, 10, '#c8e06a', 1.2, now);
-            this.addWave(e.x, e.y, now, '#7aa83a', CONFIG.skills.briarpatch.radius, 0.6);
+          case 'takeroot':
+            this.burst(e.x, 0.15, e.y, e.phase === 'fire' ? 18 : 8, '#6a4a1a', 1.2, now);
+            if (e.phase === 'fire') this.addWave(e.x, e.y, now, '#5fbf3a', 0.8, 0.5);
+            break;
+          case 'volley':
+            this.burst(e.x, 1.0, e.y, 16, '#c8e06a', 1.6, now);
+            break;
+          case 'antlercharge':
+          case 'lancecharge':
+            this.burst(e.x, 0.25, e.y, e.phase === 'fire' ? 22 : 12, e.skill === 'antlercharge' ? '#9ad86a' : '#d8c08a', 2.4, now);
+            if (e.phase === 'fire') this.addWave(e.x, e.y, now, '#d8c08a', 1.2, 0.45);
+            break;
+          case 'lifelink':
+            this.burst(e.x, 1.0, e.y, 20, '#7dff8a', 1.6, now);
+            this.addWave(e.x, e.y, now, '#7dff8a', CONFIG.skills.lifelink.range, 0.7);
+            break;
+          case 'graspingroots':
+            this.burst(e.x, 0.2, e.y, 34, '#5fbf3a', 2.0, now);
+            this.addWave(e.x, e.y, now, '#5fbf3a', CONFIG.skills.graspingroots.radius, 0.7);
+            break;
+          case 'huntmark':
+          case 'scent':
+            if (t) this.burst(t.x, 0.8, t.y, 14, e.skill === 'huntmark' ? '#ff7a2a' : '#b0a040', 1.4, now);
+            break;
+          case 'spyglass':
+            this.addWave(e.x, e.y, now, '#ffe9a8', CONFIG.skills.spyglass.radius, 0.8);
+            break;
+          case 'rescue':
+          case 'tonic':
+            if (t) {
+              this.burst(t.x, 0.9, t.y, 22, e.skill === 'rescue' ? '#fff0a8' : '#9ad86a', 1.6, now);
+              this.addColumn(t.x, t.y, now, e.skill === 'rescue' ? '#fff0a8' : '#9ad86a', 0.6);
+            }
+            break;
+          case 'bellow':
+            this.burst(e.x, 1.0, e.y, 18, '#ff9a3a', 2.0, now);
+            this.addWave(e.x, e.y, now, '#ff9a3a', CONFIG.skills.bellow.radius, 0.5);
+            break;
+          case 'shieldwall':
+          case 'longshot':
+          case 'deploy':
+          case 'prowl':
+            if (e.phase !== 'start') this.burst(e.x, 0.7, e.y, 8, MODE_COLORS[e.skill] ?? '#ffffff', 1.0, now);
+            break;
+          case 'hurl':
+          case 'javelin':
             break;
         }
       } else if (e.type === 'rankUp') {
@@ -1702,8 +1743,17 @@ export class World3D {
     // Buffs and debuffs glow under the unit: Battle Cry orange, Mark red,
     // Slow blue, Arcane Ward cyan.
     for (const u of this.game.units()) {
-      if (!u.buffs.length || !this.perceived(u)) continue;
+      if ((!u.buffs.length && !u.mode) || !this.perceived(u)) continue;
       for (const b of u.buffs) ringFor(u, BUFF_COLORS[b.kind], 0.6, b.kind === 'cry' ? 1.25 : 1.45);
+      // Modes: a double ring, steady when in effect, pulsing while setting up or packing.
+      const m = u.mode;
+      const mc = m && MODE_COLORS[m.skill];
+      if (m && mc) {
+        const settling = m.phase !== 'on';
+        const op = settling ? 0.35 + 0.3 * Math.sin(now * 10) : 0.9;
+        ringFor(u, mc, op, 1.7);
+        ringFor(u, mc, op * 0.7, 1.95);
+      }
     }
     // Ground zones (Briar Patch, Bog Field, Healing Mist, ancestor spirits, and traps their owner
     // or a nearby enemy can see): a ring at their edge, with a few motes drifting inside.
@@ -1846,7 +1896,27 @@ export class World3D {
 }
 
 const ZONE_COLORS: Record<'trap' | 'mist' | 'bog' | 'spirits' | 'briar', string> = { briar: '#5a2f14', bog: '#3a4a5a', mist: '#7dff8a', spirits: '#9ad8ff', trap: '#c08040' };
-const BUFF_COLORS: Record<'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy' | 'howl', string> = { winded: '#9a9a8a', frenzy: '#ff3a2a', howl: '#b8e85a', cry: '#ff9a3a', mark: '#ff3a3a', slow: '#6a8cff', ward: '#5ef0ff', root: '#5fbf3a', shield: '#b07a3a', endure: '#c08aff' };
+const BUFF_COLORS: Record<BuffKind, string> = {
+  winded: '#9a9a8a',
+  frenzy: '#ff3a2a',
+  howl: '#b8e85a',
+  cry: '#ff9a3a',
+  mark: '#ff3a3a',
+  slow: '#6a8cff',
+  ward: '#5ef0ff',
+  root: '#5fbf3a',
+  shield: '#b07a3a',
+  endure: '#c08aff',
+  volley: '#c8e06a',
+  link: '#7dff8a',
+  linked: '#7dff8a',
+  hunted: '#ff7a2a',
+  hunting: '#ffb070',
+  scent: '#b0a040',
+};
+
+/** Troop modes: a ring under the unit, faint while setting up or packing. */
+const MODE_COLORS: Partial<Record<SkillId, string>> = { takeroot: '#6a4a1a', longshot: '#f0d27a', deploy: '#f0d27a', shieldwall: '#9fc4ff', prowl: '#2a2a3a' };
 
 function attacking(u: Unit): boolean {
   const t = u.order?.type;

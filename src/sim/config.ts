@@ -1363,12 +1363,12 @@ export const CONFIG = {
    * Both factions need the same experience and pay a similar price.
    */
   specialize: {
-    sentinel: { from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A heavier shield and Shield Stance: braced, it shrugs off arrows and blows but moves and strikes slowly.' },
-    bearwarden: { from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A bear handler with a war hammer. Can ride a War Bear, becoming a Bear Rider.' },
-    barksentinel: { from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'Z', desc: 'A living bark shield and Bark Shield: covers an ally in bark that soaks up damage.' },
-    wolfkeeper: { from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'X', desc: 'A wolf tracker with a hunting spear. Can ride a Nature Wolf, becoming a Wolf Rider.' },
-    tusksentinel: { from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A great hide-and-bone tusk shield and Brace: braced, it shrugs off blows from the front, but is slow and open to flanking.' },
-    lizardkeeper: { from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A lizard handler with a hook spear. Can ride an Armored Lizard, becoming a Lizard Rider.' },
+    sentinel: { role: 'Defender · Shield Stance', from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A heavier shield and Shield Stance: braced, it shrugs off arrows and blows but moves and strikes slowly.' },
+    bearwarden: { role: 'Rider · mounts a War Bear', from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A bear handler with a war hammer. Can ride a War Bear, becoming a Bear Rider.' },
+    barksentinel: { role: 'Defender · Bark Shield', from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'Z', desc: 'A living bark shield and Bark Shield: covers an ally in bark that soaks up damage.' },
+    wolfkeeper: { role: 'Rider · mounts a Nature Wolf', from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'X', desc: 'A wolf tracker with a hunting spear. Can ride a Nature Wolf, becoming a Wolf Rider.' },
+    tusksentinel: { role: 'Defender · Brace', from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A great hide-and-bone tusk shield and Brace: braced, it shrugs off blows from the front, but is slow and open to flanking.' },
+    lizardkeeper: { role: 'Rider · mounts an Armored Lizard', from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A lizard handler with a hook spear. Can ride an Armored Lizard, becoming a Lizard Rider.' },
   },
 
   /**
@@ -1398,9 +1398,32 @@ export const CONFIG = {
     root: { name: 'Rootbind', units: ['shifter'], hotkey: 'Q', target: 'enemy', range: 4.5, cooldown: 14, damage: 15, seconds: 2.5, desc: 'Roots burst up around one enemy: it cannot move for 2.5 seconds (it can still fight).' },
     pounce: { name: 'Pounce', units: ['panther'], hotkey: 'Q', target: 'enemy', range: 5, cooldown: 10, speed: 11, damage: 35, desc: 'Springs at an enemy along open ground and mauls it.' },
     brace: { name: 'Brace', units: ['tusksentinel'], hotkey: 'Q', target: 'none', range: 0, cooldown: 2, frontTaken: 0.35, arc: 1.2, speed: 0.35, attackSlow: 0.2, desc: 'Toggle: plant the tusk shield. Blows and missiles from the front (the lit arc) do 35% damage, but it moves and strikes slowly and is open from the flanks and rear.' },
-    briarpatch: { name: 'Briar Patch', units: ['slinger'], hotkey: 'Q', target: 'point', range: 6, cooldown: 20, radius: 2.2, seconds: 7, slow: 0.45, desc: 'Flings a cluster of thorn seeds: a briar patch springs up for 7 seconds, and enemies inside move and strike much more slowly. Lay it across a chase or a choke.' },
     tailsweep: { name: 'Tail Sweep', units: ['lizardrider'], hotkey: 'Q', target: 'none', range: 0, cooldown: 14, damage: 35, radius: 1.7, push: 1, desc: 'The lizard whips its armored tail around: every enemy close by is hurt and knocked back.' },
-    shift: { name: 'Shift Form', units: ['shifter', 'panther'], hotkey: 'W', target: 'none', range: 0, cooldown: 10, seconds: 1.5, desc: 'Takes 1.5 seconds to change between bark-armored warrior and swift panther. Health and cooldowns carry over.' },
+    // ---- Core abilities of ordinary troops: one per unit type. Keys follow the role, so a mixed
+    // army never has two on one key: melee Q, ranged W, cavalry E, support R, siege T, scout F.
+    // Toggles ("modes") have setup and pack-up times; a Move or Attack-move order packs up
+    // first. Thornwild: control, damage spread over groups, regrowth, coordination.
+    takeroot: { name: 'Take Root', units: ['thornguard'], hotkey: 'Q', target: 'none', range: 0, cooldown: 3, setup: 0.5, pack: 0.5, armor: 3, regen: 4, desc: 'Toggle: roots into the ground. It cannot move, but gains +3 armor, regrows 4 health a second even while fighting, and cannot be shoved aside. Moving uproots it (half a second).' },
+    volley: { name: 'Thorn Volley', units: ['slinger'], hotkey: 'W', target: 'none', range: 0, cooldown: 20, shots: 3, extra: 2, share: 0.5, radius: 2.5, seconds: 10, slow: 0.25, slowSeconds: 2, desc: 'Its next 3 attacks also strike up to 2 other enemies near the target for half damage (never the same enemy twice in a throw). Every thorn of the volley slows by 25% for 2 seconds.' },
+    antlercharge: { name: 'Antler Charge', units: ['stagrider'], hotkey: 'E', target: 'point', range: 5, cooldown: 16, speed: 10, damage: 20, push: 1.4, stun: 0.3, desc: 'Charges in a straight line: enemies in the way are hurt, shoved aside and briefly dazed, opening a path to the archers and healers behind. Stops at walls, water and buildings.' },
+    lifelink: { name: 'Life Link', units: ['mender'], hotkey: 'R', target: 'none', range: 5, cooldown: 24, links: 3, budget: 180, seconds: 6, leash: 8, desc: 'Links the 3 most wounded allies within 5 tiles for 6 seconds and shares 180 health among them (30 a second, to whoever is hurt; never more than 180 in all). A link breaks past 8 tiles.' },
+    graspingroots: { name: 'Grasping Roots', units: ['rootcrusher'], hotkey: 'T', target: 'point', range: 6, cooldown: 18, radius: 1.8, seconds: 2.5, heroSeconds: 1.25, desc: 'Roots burst up in an area: enemy units there cannot move for 2.5 seconds (heroes 1.25), and charges stop. Rooted enemies can still attack. Follow it with a Thorn Volley.' },
+    prowl: { name: 'Prowl', units: ['fox'], hotkey: 'F', target: 'none', range: 0, cooldown: 4, setup: 0, pack: 0, speed: 0.6, detect: 3, desc: 'Toggle: creeps low at 60% speed. Enemies see a prowling Fox only within 3 tiles of one of their units or buildings, and only where they could see anyway. Attacking or being hurt ends it.' },
+    huntmark: { name: 'Hunt Mark', units: ['naturewolf'], hotkey: 'E', target: 'enemy', range: 0.6, cooldown: 12, damage: 12, seconds: 8, speed: 0.3, pack: 8, desc: 'Bites an enemy and marks it for 8 seconds: this wolf and your other wolves within 8 tiles run 30% faster while they chase it. A new mark replaces the old one; marks never stack.' },
+    // Ironvale Crown: holds the line and protects what stands behind it.
+    shieldwall: { name: 'Shield Wall', units: ['guard'], hotkey: 'Q', target: 'none', range: 0, cooldown: 2, setup: 0, pack: 0, speed: 0.6, selfRanged: 0.7, cover: 1.8, coverRanged: 0.85, desc: 'Toggle: shields locked. Takes 30% less damage from arrows, shots, bolts and towers, and allies within 1.8 tiles take 15% less; walks at 60% speed.' },
+    longshot: { name: 'Longshot', units: ['archer'], hotkey: 'W', target: 'none', range: 0, cooldown: 3, setup: 1, pack: 0.5, bonus: 1.5, attackSlow: 0.35, desc: 'Toggle: plants its feet (1 second). +1.5 range, but shoots 35% slower and cannot move. A Move or Attack-move order packs up first (half a second).' },
+    spyglass: { name: 'Spyglass', units: ['outrider'], hotkey: 'F', target: 'point', range: 12, cooldown: 30, radius: 5, seconds: 8, desc: 'Scans a spot up to 12 tiles away: it is revealed (radius 5) for 8 seconds.' },
+    lancecharge: { name: 'Lance Charge', units: ['lancer'], hotkey: 'E', target: 'enemy', range: 6, cooldown: 18, speed: 11, damage: 40, stun: 0.5, desc: 'Lowers the lance and rides at one enemy along open ground: a heavy blow that dazes it for half a second.' },
+    rescue: { name: 'Rescue Prayer', units: ['cleric'], hotkey: 'R', target: 'ally', range: 5, cooldown: 20, heal: 100, ward: 3, seconds: 5, desc: 'An urgent prayer for one ally: heals 100 at once and gives +3 armor for 5 seconds. (Prayers still heal on their own.)' },
+    deploy: { name: 'Brace Frame', units: ['mangonel'], hotkey: 'T', target: 'none', range: 0, cooldown: 3, setup: 2, pack: 1.5, bonus: 2.5, desc: 'Toggle: stakes the frame down (2 seconds): +2.5 range, but it cannot move. A Move or Attack-move order packs it up first (1.5 seconds).' },
+    // Myrclan: breaks the line.
+    bellow: { name: 'Bellow', units: ['boarguard'], hotkey: 'Q', target: 'none', range: 0, cooldown: 20, radius: 2.5, armor: 2, seconds: 4, desc: 'A furious bellow: enemy soldiers within 2.5 tiles turn to fight this Boar Guard (heroes are not fooled), and it gains +2 armor for 4 seconds. They can be ordered away again.' },
+    javelin: { name: 'Barbed Javelin', units: ['gnoll'], hotkey: 'W', target: 'enemy', range: 6, cooldown: 14, damage: 30, slow: 0.4, slowSeconds: 3, desc: 'Hurls a barbed javelin at an enemy: 30 damage and slowed by 40% for 3 seconds. Runners do not get away.' },
+    scent: { name: 'Scent Trail', units: ['marshscout'], hotkey: 'F', target: 'enemy', range: 8, cooldown: 25, seconds: 20, desc: 'Marks an enemy unit with a reek: you see it wherever it goes, fog or not, for 20 seconds (not inside a mine).' },
+    tonic: { name: 'Bitter Tonic', units: ['toadshaman'], hotkey: 'R', target: 'ally', range: 5, cooldown: 18, heal: 70, desc: 'Forces a foul tonic down an ally: heals 70 and purges roots, slows, stuns, marks and exhaustion.' },
+    hurl: { name: 'Hurl Boulder', units: ['ogre'], hotkey: 'T', target: 'point', range: 9, cooldown: 22, damage: 55, splash: 1.8, stun: 0.8, speed: 8, desc: 'Heaves a huge boulder at a spot: it lands a moment later, crushing everything within 1.8 tiles and knocking them down for 0.8 seconds.' },
+    shift: { name: 'Shift Form', units: ['shifter', 'panther'], hotkey: 'V', target: 'none', range: 0, cooldown: 10, seconds: 1.5, desc: 'Takes 1.5 seconds to change between bark-armored warrior and swift panther. Health and cooldowns carry over.' },
   },
 
   /**
@@ -2653,7 +2676,6 @@ export const CONFIG = {
     frenzyEngaged: 3,
     frenzyContact: 2,
     /** Thornwild: Slingers seed a Briar Patch on two or more melee enemies this close. */
-    briarRange: 4,
     /** Thornwild: Wild Howl when the army is called home, or this many nearby allies are below howlHurt health. */
     howlHurt: 0.5,
     howlHurtCount: 3,

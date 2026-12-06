@@ -37,6 +37,7 @@ import type {
 } from './types';
 import { len } from './dmath';
 import { updateDashes, updateMount, updateSkill, updateSpecialize } from './elite';
+import { updateTroopSkills } from './troopskills';
 
 export const PLAYER_COLORS = ['#3a7bd5', '#c0392b', '#27ae60', '#8e44ad'];
 export const NEUTRAL_COLOR = '#8a5a2b';
@@ -457,6 +458,7 @@ export class Game {
       ready: {},
       stance: false,
       dash: null,
+      mode: null,
     };
     this.state.entities[u.id] = u;
     this.lists = null;
@@ -589,6 +591,7 @@ export class Game {
       }
     }
     const alive = units.filter((u) => this.state.entities[u.id]);
+    updateTroopSkills(this, alive);
     updateDashes(this, alive);
     updateMovement(this, alive);
     updateCombat(this, alive);

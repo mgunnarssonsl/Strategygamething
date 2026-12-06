@@ -24,9 +24,10 @@ import { buffAmount, onHeroDeath, onKill } from './hero';
 import { onCampGuardDeath } from './items';
 import { destroyBuilding } from './production';
 import { armorTypeOf, armorValue, attackDamage, attackRange, typeMultiplier } from './tech';
-import type { Building, Entity, Order, Unit } from './types';
+import type { Building, Entity, Order, Projectile, Unit } from './types';
 import { datan2, dcos, dsin, len } from './dmath';
 import { absorb, attackSlow, creditDamage, creditKill, firesStationary, interrupt, isMounted } from './elite';
+import { applySlow, planted, rangedTakenFactor, volleyThrow } from './troopskills';
 
 type Target = Unit | Building;
 
@@ -112,6 +113,11 @@ export function engage(u: Unit, target: Target): void {
  */
 function fight(game: Game, u: Unit, targetId: number, mayMove: boolean): boolean {
   const t = game.get(targetId);
+  // Planted (Take Root, Longshot, Brace Frame): fights only what is in reach.
+  if (planted(u)) {
+    if (!targetable(t) || gap(u, t) > attackRange(game, u)) return false;
+    mayMove = false;
+  }
   // Units out of sight are lost; buildings, once seen, stay known.
   if (!targetable(t) || !isEnemy(game, u.owner, t.owner) || !game.vision.knows(u.owner, t)) return false;
   const def = attackDef(u);
@@ -163,7 +169,7 @@ export function updateCombatOrder(game: Game, u: Unit): void {
 
   if (o === null) {
     if (def.acquire > 0 && scan && !u.hidden) {
-      const t = findTarget(game, u, def.acquire);
+      const t = findTarget(game, u, planted(u) ? attackRange(game, u) : def.acquire);
       if (t) engage(u, t);
     }
     return;
@@ -190,7 +196,7 @@ export function updateCombatOrder(game: Game, u: Unit): void {
     // (within their sight, not just their short acquire range), leashed to
     // where this fight is. Camp guards keep their short reach; Laborers and
     // units with Shift-queued orders stop and carry on with their queue.
-    const reach = u.home ? def.acquire : Math.max(def.acquire, CONFIG.units[u.type].sight);
+    const reach = planted(u) ? attackRange(game, u) : u.home ? def.acquire : Math.max(def.acquire, CONFIG.units[u.type].sight);
     const next = def.acquire > 0 && u.orderQueue.length === 0 ? findTarget(game, u, reach) : undefined;
     if (o.auto) {
       if (next) o.targetId = next.id;
@@ -250,9 +256,12 @@ export function dealDamage(game: Game, attackerId: number, attackerOwner: number
   // Brace (Tusk Sentinel): only blows and missiles from the front are blunted.
   if (t.kind === 'unit' && braces(t)) scale *= braceFactor(t, game.get(attackerId) ?? null);
   // Shield Stance: arrows, shots, bolts and tower fire do half damage.
-  if (t.kind === 'unit' && t.stance && !braces(t)) {
+  if (t.kind === 'unit') {
     const a = game.unit(attackerId);
-    if (!a || attackDef(a).projectileSpeed > 0) scale *= CONFIG.skills.stance.rangedTaken;
+    const ranged = !a || attackDef(a).projectileSpeed > 0;
+    if (t.stance && !braces(t) && ranged) scale *= CONFIG.skills.stance.rangedTaken;
+    // Shield Wall: the Guard, or allies beside one.
+    scale *= rangedTakenFactor(game, t, ranged);
   }
   // Musket balls punch through half of the armor.
   const armor = armorValue(game, t) * (type === 'shot' ? 0.5 : 1);
@@ -345,7 +354,11 @@ export function updateCombat(game: Game, units: Unit[]): void {
     // A Gore into a raised shield lands as an ordinary blow (the rider is staggered instead).
     const blocked = gore && shieldBlocks(t as Unit, u);
     const damage = attackDamage(game, u) * versusBonus(u, t) * (gore && !blocked ? CONFIG.myr.gore.damage : 1);
-    if (def.projectileSpeed > 0) launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
+    if (def.projectileSpeed > 0) {
+      const p = launch(game, u.id, u.owner, u.x, u.y, t, def.projectileSpeed, damage, def.type, def.splash);
+      // Thorn Volley: more thorns at other enemies beside the target.
+      if (u.buffs.length) for (const extra of volleyThrow(game, u, p)) game.state.projectiles.push(extra);
+    }
     else blows.push({ sourceId: u.id, owner: u.owner, targetId: t.id, damage, type: def.type, splash: def.splash, gore });
   }
 
@@ -407,13 +420,15 @@ function launch(
   damage: number,
   attackType: AttackType,
   splash: number,
-): void {
+): Projectile {
   const kind = attackType === 'siege' ? 'boulder' : attackType === 'magic' ? 'bolt' : attackType === 'shot' ? 'shot' : 'arrow';
-  game.state.projectiles.push({ id: game.state.nextId++, owner, sourceId, targetId: t.id, x, y, px: x, py: y, speed, damage, kind, attackType, stun: 0, splash, tx: t.x, ty: t.y });
+  const p: Projectile = { id: game.state.nextId++, owner, sourceId, targetId: t.id, x, y, px: x, py: y, speed, damage, kind, attackType, stun: 0, splash, tx: t.x, ty: t.y };
+  game.state.projectiles.push(p);
+  return p;
 }
 
 /** Area damage around (x, y): full at the centre, half at the edge. Enemies only. */
-function splashDamage(game: Game, p: { sourceId: number; owner: number; damage: number; attackType: AttackType; splash: number }, x: number, y: number): void {
+function splashDamage(game: Game, p: { sourceId: number; owner: number; damage: number; attackType: AttackType; splash: number; stun: number }, x: number, y: number): void {
   const victims: Array<{ t: Target; d: number }> = [];
   for (const u of game.units()) {
     if (!isEnemy(game, p.owner, u.owner) || !targetable(u)) continue;
@@ -427,6 +442,12 @@ function splashDamage(game: Game, p: { sourceId: number; owner: number; damage: 
   }
   for (const { t, d } of victims) {
     if (!game.state.entities[t.id]) continue;
+    // Hurl Boulder knocks down what it lands on.
+    if (p.stun > 0 && t.kind === 'unit') {
+      interrupt(game, t);
+      t.stun = Math.max(t.stun, p.stun);
+      t.swing = 0;
+    }
     dealDamage(game, p.sourceId, p.owner, t, p.damage * (1 - 0.5 * (d / p.splash)), p.attackType);
   }
   game.emit({ type: 'impact', x, y, radius: p.splash });
@@ -472,6 +493,7 @@ function updateProjectiles(game: Game): Array<() => void> {
           t.stun = Math.max(t.stun, p.stun);
           t.swing = 0;
         }
+        if (p.slow && p.slowTicks && t.kind === 'unit') applySlow(t, p.slow, game.state.tick + p.slowTicks);
         dealDamage(game, p.sourceId, p.owner, t, p.damage, p.attackType);
       });
       continue;

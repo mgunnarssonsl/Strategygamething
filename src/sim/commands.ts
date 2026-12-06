@@ -3,7 +3,8 @@
 
 import { buildableFor, isHall, isWorker } from './factions';
 import { CONFIG, secondsToTicks, type AbilityId, type BuildingType, type ItemId, type ResearchId, type SkillId, type SpecId, type UnitType } from './config';
-import { dismount, orderMount, orderSkill, orderSpecialize } from './elite';
+import { dismount, orderMount, orderSkill, orderSpecialize, specializeProblem } from './elite';
+import { endMode, isModeSkill, packForMove } from './troopskills';
 import { buyItem, dropItem, useItem } from './items';
 import { cancelConstruction, checkPlacement, repairProblem, resumeBuild, shortfall, startBuild, startRepair } from './construction';
 import type { Game } from './game';
@@ -207,6 +208,16 @@ export function applyCommand(game: Game, cmd: Command): void {
     case 'skill': {
       if (!(cmd.skill in CONFIG.skills)) return;
       const users = units.filter((u) => (CONFIG.skills[cmd.skill].units as readonly string[]).includes(u.type));
+      // A mode toggled for a group goes one way for all: on if any is not in it, else off.
+      if (isModeSkill(cmd.skill)) {
+        const allOn = users.every((u) => u.mode?.skill === cmd.skill && u.mode.phase !== 'packing');
+        for (const u of users) {
+          const on = u.mode?.skill === cmd.skill && u.mode.phase !== 'packing';
+          if (allOn) endMode(game, u);
+          else if (!on) orderSkill(game, u, cmd.skill, -1, 0, 0);
+        }
+        return;
+      }
       for (const u of users) {
         releaseFromNode(game, u);
         orderSkill(game, u, cmd.skill, cmd.targetId, cmd.x ?? 0, cmd.y ?? 0);
@@ -230,7 +241,10 @@ export function applyCommand(game: Game, cmd: Command): void {
     }
     case 'specialize': {
       if (!(cmd.into in CONFIG.specialize)) return;
-      for (const u of units) if (u.type === CONFIG.specialize[cmd.into].from) orderSpecialize(game, u, cmd.into);
+      // One soldier per order: the first one listed that can (or the first eligible, to explain why not).
+      const from = units.filter((u) => u.type === CONFIG.specialize[cmd.into].from && u.order?.type !== 'specialize');
+      const pick = from.find((u) => !specializeProblem(game, u, cmd.into)) ?? from[0];
+      if (pick) orderSpecialize(game, pick, cmd.into);
       return;
     }
     case 'stop': {
@@ -263,11 +277,13 @@ export function applyQueued(game: Game, u: Unit, q: QueuedOrder): void {
   switch (q.type) {
     case 'move':
       releaseFromNode(game, u);
+      packForMove(game, u);
       u.order = { type: 'move', x: q.x, y: q.y, pace: q.pace };
       u.move = null;
       return;
     case 'attackMove':
       releaseFromNode(game, u);
+      packForMove(game, u);
       u.order = { type: 'attackMove', x: q.x, y: q.y, targetId: -1, pace: q.pace };
       u.move = null;
       return;

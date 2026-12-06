@@ -6,7 +6,9 @@ import { rulesOf } from '../sim/rules';
 import { buildableFor, buildingFaction, buildingRole, FACTION, isHall, isHealer, isWorker } from '../sim/factions';
 import { hpColor, teamColor } from './view';
 import { COMMAND_GLYPHS, abilityArt, buildingArt, itemArt, mountArt, researchArt, skillArt, unitArt } from './art';
-import { animalFor, dismountProblem, isMounted, rankName, rankOf, isTroop, skillsOf, specializeProblem, specOptions } from '../sim/elite';
+import { animalFor, dismountProblem, isMounted, rankName, rankOf, isTroop, skillProblem, skillsOf, specializeProblem, specOptions } from '../sim/elite';
+import { isModeSkill } from '../sim/troopskills';
+import { readyVeterans, specChoices, specJourney } from './specpanel';
 import { keyLabel } from '../input/keymap';
 import type { ClientState } from '../input/client';
 import { ITEM_KEYS, type Action, type InputController } from '../input/input';
@@ -22,7 +24,7 @@ import { armorValue, attackDamage, attackRange, healAmount, researchAt, research
 /** 'a Guard', 'an Archer'. */
 const an = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-import type { Building, Entity, GameEvent, Unit } from '../sim/types';
+import type { Building, BuffKind, Entity, GameEvent, Unit } from '../sim/types';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -40,6 +42,25 @@ function setText(e: HTMLElement, t: string): void {
 }
 
 export function unitStatus(game: Game, u: Unit): string {
+  const m = modeText(game, u);
+  const s = orderStatus(game, u);
+  return m ? `${m} · ${s}` : s;
+}
+
+/** A troop mode in words: "Rooted", "Setting up Longshot (1s)", "Packing up…". */
+export function modeText(game: Game, u: Unit): string {
+  const m = u.mode;
+  if (!m) return '';
+  const name = CONFIG.skills[m.skill].name;
+  const left = Math.max(0, Math.ceil((m.until - game.state.tick) / TICK_RATE));
+  if (m.phase === 'setup') return `Setting up ${name} (${left}s)`;
+  if (m.phase === 'packing') return `Packing up ${name} (${left}s)`;
+  return MODE_ON[m.skill] ?? `${name} on`;
+}
+
+const MODE_ON: Partial<Record<SkillId, string>> = { takeroot: 'Rooted (Take Root)', longshot: 'Longshot: planted', deploy: 'Frame staked down', shieldwall: 'Shield Wall up', prowl: 'Prowling' };
+
+function orderStatus(game: Game, u: Unit): string {
   const o = u.order;
   if (!o) {
     if (u.home) return 'Guarding its camp';
@@ -93,7 +114,24 @@ export function unitStatus(game: Game, u: Unit): string {
   }
 }
 
-const BUFF_NAMES = { cry: 'Battle Cry', mark: "Hunter's Mark", slow: 'Slowed', ward: 'Arcane Ward', root: 'Rooted', shield: 'Bark Shield', endure: 'Endurance', winded: 'Winded', frenzy: 'Frenzy', howl: 'Wild Howl' } as const;
+const BUFF_NAMES: Record<BuffKind, string> = {
+  cry: 'Battle Cry',
+  mark: "Hunter's Mark",
+  slow: 'Slowed',
+  ward: 'Warded (+armor)',
+  root: 'Rooted',
+  shield: 'Bark Shield',
+  endure: 'Endurance',
+  winded: 'Winded',
+  frenzy: 'Frenzy',
+  howl: 'Wild Howl',
+  volley: 'Thorn Volley (throws left)',
+  link: 'Life Link (health left to share)',
+  linked: 'Life-linked',
+  hunted: 'Hunted',
+  hunting: 'On the hunt',
+  scent: 'Scent Trail',
+};
 
 interface ActionDef {
   id: Action;
@@ -736,23 +774,34 @@ export class Hud {
         const users = hero ? [] : own.filter((u) => skillsOf(u.type).includes(a.skill!));
         btn.classList.toggle('hidden', !users.length);
         if (users.length) {
-          const ready = Math.min(...users.map((u) => u.ready[a.skill!] ?? 0));
+          const sk = a.skill;
+          const ready = Math.min(...users.map((u) => u.ready[sk] ?? 0));
           const cd = Math.max(0, (ready - this.game.state.tick) / TICK_RATE);
           setText(btn.querySelector('.cmd-cd')!, cd > 0 ? `${Math.ceil(cd)}s` : '');
-          btn.disabled = cd > 0;
-          btn.classList.toggle('active', this.client.targetMode === a.id || (a.skill === 'stance' && users.some((u) => u.stance)));
+          const mode = isModeSkill(sk);
+          const on = users.filter((u) => u.mode?.skill === sk && u.mode.phase !== 'packing');
+          // Usable by anyone selected? Else say why (the first reason found).
+          const problems = users.map((u) => (CONFIG.skills[sk].target === 'none' ? skillProblem(this.game, u, sk, -1) : (u.ready[sk] ?? 0) > this.game.state.tick ? `${CONFIG.skills[sk].name} is not ready yet.` : null));
+          const able = problems.some((p) => !p);
+          btn.disabled = !able && !(mode && on.length);
+          btn.classList.toggle('active', this.client.targetMode === a.id || (sk === 'stance' && users.some((u) => u.stance)) || on.length > 0);
+          btn.classList.toggle('mode', mode);
+          const state = mode ? (on.length ? ` ON for ${on.length} of ${users.length}: press again to turn it off.` : ' Off: press to turn it on.') : '';
+          setTip(btn, a.tip + state, able || (mode && on.length) ? null : problems.find((p) => p) ?? null);
         }
         continue;
       }
       if (a.spec) {
-        const from = hero || workers ? [] : own.filter((u) => specOptions(u.type).includes(a.spec!));
+        // Shown while one of the selected soldiers could take it; it sends one soldier only.
+        const from = hero || workers ? [] : own.filter((u) => specOptions(u.type).includes(a.spec!) && u.order?.type !== 'specialize');
         btn.classList.toggle('hidden', !from.length);
         if (from.length) {
-          const ready = from.find((u) => !specializeProblem(this.game, u, a.spec!));
-          const problem = ready ? null : specializeProblem(this.game, from.reduce((x, y) => (y.xp > x.xp ? y : x)), a.spec);
+          const who = this.input.specCandidate(a.spec)!;
+          const problem = specializeProblem(this.game, who, a.spec);
           btn.disabled = !!problem && !problem.startsWith('Not enough');
           btn.classList.toggle('poor', !!problem && problem.startsWith('Not enough'));
-          setTip(btn, a.tip, problem);
+          const which = from.length > 1 ? ` Sends one soldier: the most experienced that can go (${Math.floor(who.xp)} xp), not the whole group.` : '';
+          setTip(btn, a.tip + which, problem);
         }
         continue;
       }
@@ -850,10 +899,13 @@ export class Hud {
     });
     panel.appendChild(close);
     if (sel.length === 1) {
-      panel.appendChild(this.detail(sel[0]));
+      const only = sel[0];
+      if (only.kind === 'unit') this.specChooser(panel, only);
+      panel.appendChild(this.detail(only));
       return;
     }
     panel.appendChild(el('div', 'sel-title', `${sel.length} units selected`));
+    this.veteranBanner(panel);
     const grid = el('div', 'portraits');
     for (const e of sel) {
       if (e.kind !== 'unit') continue;
@@ -871,6 +923,8 @@ export class Hud {
       pt.appendChild(img);
       const carry = isWorker(e.type) && e.carry.amount ? (e.carry.res === 'gold' ? '●' : '≡') : '';
       if (carry) pt.appendChild(el('span', 'portrait-icon', carry));
+      // A veteran ready to specialize wears a gold star.
+      if (e.owner === this.client.player && specChoices(this.game, this.client.player, e).length) pt.appendChild(el('span', 'portrait-icon vet', '★'));
       pt.appendChild(hp);
       pt.addEventListener('mousedown', (ev) => {
         if (ev.shiftKey) this.input.setSelection(this.client.selected.filter((id) => id !== e.id));
@@ -879,6 +933,75 @@ export class Hud {
       grid.appendChild(pt);
     }
     panel.appendChild(grid);
+  }
+
+  /**
+   * A single veteran ready to specialize: one card per option, side by side, with what it
+   * becomes, its price and where, and a button (or exactly why it cannot be chosen yet).
+   */
+  private specChooser(panel: HTMLElement, u: Unit): void {
+    const journey = u.owner === this.client.player ? specJourney(this.game, u) : null;
+    if (journey) {
+      panel.appendChild(el('div', 'spec-journey', `★ ${journey}`));
+      return;
+    }
+    const choices = specChoices(this.game, this.client.player, u);
+    if (!choices.length) return;
+    const box = el('div', 'spec-chooser');
+    box.appendChild(el('div', 'spec-head', `★ This ${CONFIG.units[u.type].name} is a seasoned veteran: choose its specialization (permanent)`));
+    const cards = el('div', 'spec-cards');
+    for (const c of choices) {
+      const card = el('div', `spec-card${c.problem ? ' unavailable' : ''}`);
+      const img = el('img', 'spec-art') as HTMLImageElement;
+      img.src = unitArt(c.spec);
+      img.alt = '';
+      img.draggable = false;
+      const body = el('div', 'spec-body');
+      body.appendChild(el('div', 'spec-name', c.name));
+      body.appendChild(el('div', 'spec-role', c.role));
+      const desc = el('div', 'spec-desc', c.desc);
+      body.appendChild(desc);
+      const cost = el('div', 'spec-cost');
+      cost.innerHTML = `<i class="g">${c.gold}</i> <i class="w">${c.wood}</i> · at your ${escapeHtml(c.building)}`;
+      body.appendChild(cost);
+      if (c.problem) body.appendChild(el('div', 'spec-why', c.problem));
+      const pick = el('button', 'spec-pick', `Become ${c.name} (${c.hotkey})`);
+      pick.disabled = !!c.problem;
+      pick.addEventListener('mousedown', (ev) => {
+        ev.stopPropagation();
+        this.input.specializeUnit(u.id, c.spec);
+      });
+      body.appendChild(pick);
+      setTip(card, `${c.desc} The soldier walks to your ${c.building} and pays ${c.gold} gold and ${c.wood} wood when it arrives. Permanent.`, c.problem, c.name);
+      card.append(img, body);
+      cards.appendChild(card);
+    }
+    box.appendChild(cards);
+    panel.appendChild(box);
+  }
+
+  /** A group with ready veterans in it: say so, and offer to select each one alone to choose. */
+  private veteranBanner(panel: HTMLElement): void {
+    const vets = readyVeterans(this.game, this.client.player, this.client.selected);
+    if (!vets.length) return;
+    const bar = el('div', 'vet-banner');
+    bar.appendChild(el('span', 'vet-text', `★ ${vets.length === 1 ? 'A veteran is' : `${vets.length} veterans are`} ready to specialize. Select one to choose:`));
+    for (const v of vets.slice(0, 4)) {
+      const b = el('button', 'vet-pick');
+      const img = el('img', 'vet-art') as HTMLImageElement;
+      img.src = unitArt(v.type);
+      img.alt = '';
+      img.draggable = false;
+      b.append(img, document.createTextNode(`${CONFIG.units[v.type].name} (${Math.floor(v.xp)} xp)`));
+      setTip(b, `Select only this ${CONFIG.units[v.type].name} to see its specialization choices. The rest of the group is left as it is.`, null, 'Choose a specialization');
+      b.addEventListener('mousedown', (ev) => {
+        ev.stopPropagation();
+        this.input.setSelection([v.id]);
+      });
+      bar.appendChild(b);
+    }
+    if (vets.length > 4) bar.appendChild(el('span', 'vet-text', `+${vets.length - 4} more`));
+    panel.appendChild(bar);
   }
 
   private detail(e: Entity): HTMLElement {
@@ -931,8 +1054,8 @@ export class Hud {
           bar.appendChild(fill);
           box.appendChild(bar);
         }
-        if (r === 2 && specOptions(e.type).length && e.owner === this.client.player)
-          row('Specialize', `${specOptions(e.type).map((s) => CONFIG.units[s].name).join(' or ')}, at your ${CONFIG.buildings[CONFIG.specialize[specOptions(e.type)[0]].at as BuildingType].name}`);
+        if (r < 2 && specOptions(e.type).length && e.owner === this.client.player)
+          row('Later', `at ${v.eligibleXp} xp it can specialize: ${specOptions(e.type).map((s) => CONFIG.units[s].name).join(' or ')}`);
         if (isMounted(e.type)) {
           const m = CONFIG.mounts[e.type];
           row('Mount', `${CONFIG.units[m.rider as UnitType].name} on a ${CONFIG.units[m.animal as UnitType].name}: if it falls, both fall`);
@@ -945,12 +1068,21 @@ export class Hud {
           skills
             .map((sk) => {
               const cd = Math.max(0, Math.ceil(((e.ready[sk] ?? 0) - this.game.state.tick) / TICK_RATE));
-              return `${CONFIG.skills[sk].name}${sk === 'stance' && e.stance ? ' (raised)' : cd ? ` (${cd}s)` : ''}`;
+              const on = isModeSkill(sk) && e.mode?.skill === sk ? ` (${e.mode.phase === 'on' ? 'on' : e.mode.phase === 'setup' ? 'setting up' : 'packing up'})` : '';
+              return `${CONFIG.skills[sk].name} [${keyLabel(CONFIG.skills[sk].hotkey.toLowerCase())}]${sk === 'stance' && e.stance ? ' (raised)' : on || (cd ? ` (${cd}s)` : '')}`;
             })
             .join(', '),
         );
       if (e.stun > 0) row('Stunned', `${Math.ceil(e.stun / TICK_RATE)}s`);
-      if (e.buffs.length) row('Effects', e.buffs.map((b) => `${BUFF_NAMES[b.kind]}${b.kind === 'shield' ? ` ${Math.ceil(b.amount)}` : ''} ${Math.ceil((b.until - this.game.state.tick) / TICK_RATE)}s`).join(', '));
+      if (e.buffs.length)
+        row(
+          'Effects',
+          e.buffs
+            .filter((b) => b.kind !== 'linked' && b.kind !== 'hunting')
+            .map((b) => `${BUFF_NAMES[b.kind]}${b.kind === 'shield' || b.kind === 'volley' || b.kind === 'link' ? ` ${Math.ceil(b.amount)}` : ''} ${Math.ceil((b.until - this.game.state.tick) / TICK_RATE)}s`)
+            .concat(e.buffs.some((b) => b.kind === 'linked') ? ['Life-linked to a Mender'] : [], e.buffs.some((b) => b.kind === 'hunting') ? ['On the hunt (faster chasing the marked prey)'] : [])
+            .join(', '),
+        );
       const camp = this.game.state.camps[e.camp];
       if (camp) row('Camp', `level ${camp.level} of 3 · the last guard drops ${CONFIG.items[camp.drop].name}`);
       if (e.owner !== this.client.player) row('Owner', this.game.player(e.owner).name);

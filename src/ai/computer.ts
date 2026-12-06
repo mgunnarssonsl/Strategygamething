@@ -31,7 +31,7 @@ import { abilitiesOf, castProblem } from '../sim/hero';
 import { animalFor, isAnimal, isMounted, skillProblem, skillsOf, specializeProblem, specOptions } from '../sim/elite';
 import { buyProblem, freeSlot } from '../sim/items';
 import { hasCompleted, heroProblem, missingRequirement, trainableAt, trainCost } from '../sim/production';
-import { researched, researchPending, researchProblem } from '../sim/tech';
+import { attackRange, researched, researchPending, researchProblem } from '../sim/tech';
 import type { Building, Entity, ResourceNode, Unit } from '../sim/types';
 import { findSite } from './placement';
 import { flareProblem } from '../sim/commands';
@@ -970,11 +970,32 @@ export class ComputerPlayer {
       .filter((s) => !this.campsSeen.some((c) => dist(c, s) < 7))
       .sort((a, b) => dist(a, foe) - dist(b, foe));
     for (const s of scouts) {
+      this.scoutSkills(game, s, foe);
       if (s.order !== null) continue;
       const i = this.scoutStop.get(s.id) ?? 0;
       const stop = stops[i % stops.length];
       this.scoutStop.set(s.id, i + 1);
       game.issue({ type: 'move', player: P, units: [s.id], x: stop.x, y: stop.y });
+    }
+  }
+
+  /** Scouts' abilities: a Fox prowls near the enemy, an Outrider looks ahead, a Marsh Scout trails a hero. */
+  private scoutSkills(game: Game, s: Unit, foe: { x: number; y: number }): void {
+    const P = this.player;
+    const use = (skill: SkillId, targetId: number, x?: number, y?: number) => {
+      if (skillProblem(game, s, skill, targetId, x ?? 0, y ?? 0)) return;
+      game.issue({ type: 'skill', player: P, units: [s.id], skill, targetId, x, y });
+    };
+    const enemy = this.seen.filter((e) => !game.player(e.owner).neutral);
+    if (s.type === 'fox') {
+      const close = enemy.some((e) => (e.kind === 'unit' ? dist(e, s) : distToRect(s.x, s.y, e)) < 9);
+      const on = s.mode?.skill === 'prowl' && s.mode.phase !== 'packing';
+      if (close !== on) use('prowl', -1);
+    } else if (s.type === 'outrider') {
+      if (dist(foe, s) <= CONFIG.skills.spyglass.range && !game.vision.isVisible(P, Math.floor(foe.x), Math.floor(foe.y))) use('spyglass', -1, foe.x, foe.y);
+    } else if (s.type === 'marshscout') {
+      const hero = enemy.find((e): e is Unit => e.kind === 'unit' && !!e.hero && dist(e, s) < CONFIG.skills.scent.range);
+      if (hero && !hero.buffs.some((b) => b.kind === 'scent')) use('scent', hero.id);
     }
   }
 
@@ -1254,19 +1275,7 @@ export class ComputerPlayer {
         continue;
       }
       if (u.type === 'lizardrider' && near.length >= 2 && use(u, 'tailsweep', -1)) continue;
-      if (u.type === 'slinger') {
-        // Briar Patch across the chase: two or more melee enemies closing on this Slinger
-        // (a pursuit, or a melee push into the back line). Laid on them.
-        const chasers = foes.filter((f) => CONFIG.units[f.type].attack.range < 1.5 && !isWorker(f.type) && dist(f, u) < CONFIG.ai.briarRange);
-        if (chasers.length >= 2) {
-          const cx = chasers.reduce((s, f) => s + f.x, 0) / chasers.length;
-          const cy = chasers.reduce((s, f) => s + f.y, 0) / chasers.length;
-          // One patch at a time on a spot: overlapping patches do not slow any more.
-          const covered = game.state.zones.some((z) => z.kind === 'briar' && z.owner === P && dist(z, { x: cx, y: cy }) < z.radius);
-          if (!covered && dist({ x: cx, y: cy }, u) <= CONFIG.skills.briarpatch.range && use(u, 'briarpatch', -1, cx, cy)) continue;
-        }
-        continue;
-      }
+      if (this.troopTactics(game, u, army, foes, use)) continue;
       if (u.type === 'shifter' || u.type === 'panther') {
         // Panther to cross the map and chase, warrior to hold a fight.
         const fighting = near.length > 0;
@@ -1304,6 +1313,119 @@ export class ComputerPlayer {
         if (t) use(u, 'pounce', t.id);
       }
     }
+  }
+
+  /**
+   * Ordinary troops' abilities, by what each is for. Modes are switched only when the
+   * wanted state differs, so the next think does not flip them back. Returns true when the
+   * unit is handled (nothing else to do for it this think).
+   */
+  private troopTactics(game: Game, u: Unit, army: Unit[], foes: Unit[], use: (u: Unit, skill: SkillId, targetId: number, x?: number, y?: number) => boolean): boolean {
+    const tick = game.state.tick;
+    const S = CONFIG.skills;
+    const inMode = (skill: SkillId) => u.mode?.skill === skill && u.mode.phase !== 'packing';
+    const want = (skill: SkillId, on: boolean) => {
+      if (on !== inMode(skill)) use(u, skill, -1);
+      return true;
+    };
+    const fighters = foes.filter((f) => !isWorker(f.type) && !game.player(f.owner).neutral);
+    const near = (r: number) => fighters.filter((f) => dist(f, u) < r);
+    const shooters = fighters.filter((f) => CONFIG.units[f.type].attack.projectileSpeed > 0 && dist(f, u) < 9);
+    const marching = u.order?.type === 'attackMove' || u.order?.type === 'move';
+    const best = (list: Unit[], score: (f: Unit) => number) => list.slice().sort((a, b) => score(b) - score(a) || a.id - b.id)[0];
+    // Where most enemies stand together (within r of one of them), and how many.
+    const cluster = (list: Unit[], r: number) => {
+      let top: { x: number; y: number; n: number } | null = null;
+      for (const f of list) {
+        const group = list.filter((g) => dist(g, f) <= r);
+        if (!top || group.length > top.n) top = { x: group.reduce((a, g) => a + g.x, 0) / group.length, y: group.reduce((a, g) => a + g.y, 0) / group.length, n: group.length };
+      }
+      return top;
+    };
+    switch (u.type) {
+      case 'thornguard':
+        // Root to hold a melee brawl; never while marching (a march would uproot it anyway).
+        return want('takeroot', !marching && near(2.5).length >= 2 && u.order?.type !== 'move');
+      case 'slinger': {
+        // Volley when the target has company.
+        const t = best(near(7), (f) => fighters.filter((g) => dist(g, f) <= S.volley.radius).length);
+        if (t && fighters.filter((g) => dist(g, t) <= S.volley.radius).length >= 3) use(u, 'volley', -1);
+        return true;
+      }
+      case 'stagrider': {
+        // Charge through the front line at the archers and healers behind it.
+        const soft = near(S.antlercharge.range + 1).filter((f) => dist(f, u) > 2 && (CONFIG.units[f.type].attack.projectileSpeed > 0 || unitRole(f.type) === 'support'));
+        const t = best(soft, (f) => -f.hp);
+        if (t) use(u, 'antlercharge', -1, t.x, t.y);
+        return true;
+      }
+      case 'mender': {
+        const hurt = army.filter((a) => dist(a, u) < S.lifelink.range && a.hp < a.maxHp * 0.7 && a.hurt > tick - 60);
+        if (hurt.length >= 2) use(u, 'lifelink', -1);
+        return true;
+      }
+      case 'rootcrusher': {
+        const c = cluster(near(S.graspingroots.range + 1), S.graspingroots.radius);
+        if (c && c.n >= 2 && dist(c, u) <= S.graspingroots.range) use(u, 'graspingroots', -1, c.x, c.y);
+        return true;
+      }
+      case 'naturewolf': {
+        const t = best(near(4), (f) => -f.hp / f.maxHp);
+        if (t && !t.buffs.some((b) => b.kind === 'hunted')) use(u, 'huntmark', t.id);
+        return true;
+      }
+      case 'guard': {
+        // Lock shields under arrows when there are archers or casters of ours to cover.
+        const covering = army.some((a) => a.id !== u.id && dist(a, u) < S.shieldwall.cover + 0.6 && (CONFIG.units[a.type].attack.projectileSpeed > 0 || unitRole(a.type) === 'support'));
+        return want('shieldwall', shooters.length >= 2 && (covering || near(2).length === 0));
+      }
+      case 'archer': {
+        // Plant only when holding ground (defending or holding), with enemies coming but not on top.
+        const holding = u.order === null || u.order.type === 'hold' || (u.order.type === 'attack' && u.order.auto);
+        const coming = near(attackRange(game, u) + S.longshot.bonus + 1).length > 0 && near(3).length === 0;
+        return want('longshot', holding && coming);
+      }
+      case 'mangonel': {
+        // Stake down to siege when nothing is close enough to threaten it.
+        const safe = near(5).length === 0;
+        const work = u.order?.type === 'attack' || u.order?.type === 'hold' || u.order === null;
+        const targets = this.seen.some((e) => e.kind === 'building' && distToRect(u.x, u.y, e) < attackRange(game, u) + S.deploy.bonus + (inMode('deploy') ? 0 : -0.5));
+        return want('deploy', safe && work && targets && !marching);
+      }
+      case 'lancer': {
+        const t = best(near(S.lancecharge.range).filter((f) => dist(f, u) > 2.5), (f) => (CONFIG.units[f.type].attack.projectileSpeed > 0 || unitRole(f.type) === 'support' ? 500 : 0) - f.hp);
+        if (t) use(u, 'lancecharge', t.id);
+        return true;
+      }
+      case 'cleric': {
+        const t = best(army.filter((a) => dist(a, u) < S.rescue.range + 1 && a.hp < a.maxHp * 0.4 && a.hurt > tick - 60), (a) => (a.hero ? 1 : 0) - a.hp / a.maxHp);
+        if (t) use(u, 'rescue', t.id);
+        return true;
+      }
+      case 'boarguard':
+        if (near(S.bellow.radius).length >= 2) use(u, 'bellow', -1);
+        return true;
+      case 'gnoll': {
+        // A javelin for the one getting away: hurt, or fast.
+        const t = best(near(S.javelin.range), (f) => (CONFIG.units[f.type].speed > 3.4 ? 1 : 0) + (1 - f.hp / f.maxHp));
+        if (t && (t.hp < t.maxHp * 0.6 || CONFIG.units[t.type].speed > 3.4)) use(u, 'javelin', t.id);
+        return true;
+      }
+      case 'toadshaman': {
+        const t = best(
+          army.filter((a) => dist(a, u) < S.tonic.range + 1 && (a.stun > 0 || a.buffs.some((b) => b.kind === 'root' || b.kind === 'slow' || b.kind === 'winded') || a.hp < a.maxHp * 0.45)),
+          (a) => (a.hero ? 1 : 0) - a.hp / a.maxHp,
+        );
+        if (t) use(u, 'tonic', t.id);
+        return true;
+      }
+      case 'ogre': {
+        const c = cluster(near(S.hurl.range), S.hurl.splash);
+        if (c && c.n >= 3 && dist(c, u) > 2) use(u, 'hurl', -1, c.x, c.y);
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

@@ -28,6 +28,7 @@ import { atRect, distToRect } from './movement';
 import { chargeImpact, tailSweep } from './myrclan';
 import type { Building, Order, Unit } from './types';
 import { datan2, dcos, dsin, len } from './dmath';
+import { fireTroopSkill, instantTroopSkill, packForMove, isInstantTroopSkill, isModeSkill, modeAttackSlow, modeSpeed, toggleMode, troopSkillProblem, unshovable } from './troopskills';
 
 type SkillOrder = Extract<Order, { type: 'skill' }>;
 type MountOrder = Extract<Order, { type: 'mount' }>;
@@ -161,19 +162,20 @@ export function stanceArmor(u: Unit): number {
 /** Multiplier on walking speed: Shield Stance slows; roots and dashes stop normal walking. */
 export function speedFactor(u: Unit): number {
   if (u.dash) return 0;
-  let f = 1;
+  let f = modeSpeed(u);
+  if (f === 0) return 0;
   for (const b of u.buffs) {
     if (b.kind === 'root') return 0;
-    if (b.kind === 'winded') f = CONFIG.myr.gore.windedSpeed;
+    if (b.kind === 'winded') f *= CONFIG.myr.gore.windedSpeed;
   }
   if (!u.stance) return f;
-  return u.type === 'tusksentinel' ? CONFIG.skills.brace.speed : CONFIG.skills.stance.speed;
+  return f * (u.type === 'tusksentinel' ? CONFIG.skills.brace.speed : CONFIG.skills.stance.speed);
 }
 
 /** Extra share of attack cooldown (Shield Stance). */
 export function attackSlow(u: Unit): number {
   if (u.buffs.some((b) => b.kind === 'winded')) return CONFIG.myr.gore.windedAttackSlow;
-  if (!u.stance) return 0;
+  if (!u.stance) return modeAttackSlow(u);
   return u.type === 'tusksentinel' ? CONFIG.skills.brace.attackSlow : CONFIG.skills.stance.attackSlow;
 }
 
@@ -200,6 +202,7 @@ function becomeType(u: Unit, type: UnitType, hp?: number, maxHp?: number): void 
   u.swing = 0;
   u.swingTarget = -1;
   u.stance = false;
+  u.mode = null; // a mode belongs to the old body
   u.move = null;
 }
 
@@ -210,10 +213,10 @@ export function specializeProblem(game: Game, u: Unit, into: SpecId): string | n
   const def = CONFIG.specialize[into];
   if (u.type !== def.from) return `Only a ${CONFIG.units[def.from as UnitType].name} can become a ${CONFIG.units[into].name}.`;
   if (u.xp < V().eligibleXp) return `Needs ${V().eligibleXp} experience (has ${Math.floor(u.xp)}).`;
-  if (!specBuilding(game, u, into)) return `Needs a finished ${CONFIG.buildings[def.at as Building['type']].name}.`;
+  if (!specBuilding(game, u, into)) return `Requires a completed ${CONFIG.buildings[def.at as Building['type']].name}.`;
   const p = game.player(u.owner);
-  if (p.gold < def.cost.gold) return `Not enough gold (${def.cost.gold} needed).`;
-  if (p.wood < def.cost.wood) return `Not enough wood (${def.cost.wood} needed).`;
+  if (p.gold < def.cost.gold) return `Not enough gold (needs ${def.cost.gold}, you have ${Math.floor(p.gold)}).`;
+  if (p.wood < def.cost.wood) return `Not enough wood (needs ${def.cost.wood}, you have ${Math.floor(p.wood)}).`;
   return null;
 }
 
@@ -239,6 +242,7 @@ export function orderSpecialize(game: Game, u: Unit, into: SpecId): void {
     game.emit({ type: 'cantOrder', player: u.owner, reason: problem });
     return;
   }
+  packForMove(game, u); // a planted soldier packs up to walk there
   u.orderQueue = [];
   u.order = { type: 'specialize', into, buildingId: specBuilding(game, u, into)!.id };
   u.move = null;
@@ -292,6 +296,7 @@ export function orderMount(game: Game, rider: Unit, animalId: number): void {
     game.emit({ type: 'cantOrder', player: rider.owner, reason: problem });
     return;
   }
+  packForMove(game, rider); // a planted soldier packs up to walk there
   rider.orderQueue = [];
   rider.order = { type: 'mount', targetId: animalId, phase: 'approach', until: 0, start: 0 };
   rider.move = null;
@@ -405,6 +410,9 @@ export function skillProblem(game: Game, u: Unit, skill: SkillId, targetId: numb
   if (!(def.units as readonly string[]).includes(u.type)) return `${CONFIG.units[u.type].name} cannot use ${def.name}.`;
   if ((u.ready[skill] ?? 0) > game.state.tick) return `${def.name} is not ready yet.`;
   if (u.dash) return 'Busy.';
+  if ((def.target === 'point' || skill === 'pounce' || skill === 'lancecharge') && DASHES.has(skill) && u.buffs.some((b) => b.kind === 'root')) return 'Rooted: it cannot charge.';
+  const troop = troopSkillProblem(game, u, skill);
+  if (troop) return troop;
   if (def.target === 'none') return null;
   if (def.target === 'point') {
     const { width, height } = game.state.map;
@@ -426,6 +434,14 @@ export function orderSkill(game: Game, u: Unit, skill: SkillId, targetId: number
     return;
   }
   const tick = game.state.tick;
+  if (isModeSkill(skill)) {
+    toggleMode(game, u, skill);
+    return;
+  }
+  if (isInstantTroopSkill(skill)) {
+    instantTroopSkill(game, u, skill);
+    return;
+  }
   if (skill === 'stance' || skill === 'brace') {
     u.stance = !u.stance;
     u.ready[skill] = tick + secondsToTicks(CONFIG.skills[skill].cooldown);
@@ -462,7 +478,7 @@ export function updateSkill(game: Game, u: Unit, o: SkillOrder): void {
   const at = skillTargetPos(game, o);
   if (at) {
     // Dashes may be aimed past their reach: they go as far as they can.
-    const dashing = o.skill === 'charge' || o.skill === 'leap';
+    const dashing = o.skill === 'charge' || o.skill === 'leap' || o.skill === 'antlercharge';
     const d = len(at.x - u.x, at.y - u.y) - u.radius - at.r;
     if (!dashing && d > def.range) {
       const g = u.move?.goal;
@@ -508,17 +524,10 @@ export function updateSkill(game: Game, u: Unit, o: SkillOrder): void {
     case 'charge':
     case 'leap':
     case 'pounce':
+    case 'antlercharge':
+    case 'lancecharge':
       startDash(game, u, o.skill, at!.x, at!.y, t ? t.id : -1);
       return;
-    case 'briarpatch': {
-      // Thornwild's Briar Patch: a timed ground zone that slows enemies inside (like the bog).
-      const b = CONFIG.skills.briarpatch;
-      u.ready.briarpatch = tick + secondsToTicks(b.cooldown);
-      game.state.zones.push({ id: game.state.nextId++, kind: 'briar', owner: u.owner, sourceId: u.id, x: at!.x, y: at!.y, radius: b.radius, start: tick, until: tick + secondsToTicks(b.seconds), power: 0, hold: 0, slow: b.slow, cap: 0 });
-      game.emit({ type: 'skill', player: u.owner, id: u.id, skill: 'briarpatch', phase: 'fire', targetId: -1, x: at!.x, y: at!.y });
-      u.order = null;
-      return;
-    }
     case 'tailsweep':
       u.ready.tailsweep = tick + secondsToTicks(CONFIG.skills.tailsweep.cooldown);
       tailSweep(game, u);
@@ -526,7 +535,7 @@ export function updateSkill(game: Game, u: Unit, o: SkillOrder): void {
       u.order = null;
       return;
     default:
-      u.order = null;
+      if (!fireTroopSkill(game, u, o.skill, t, at ?? { x: u.x, y: u.y })) u.order = null;
   }
 }
 
@@ -596,11 +605,16 @@ export function dashEnd(game: Game, u: Unit, x: number, y: number, range: number
   return last;
 }
 
+const DASHES = new Set<SkillId>(['charge', 'leap', 'pounce', 'antlercharge', 'lancecharge']);
+/** Dashes that follow one enemy (and strike it on arrival), and those that shove through a line. */
+const TARGETED_DASH = new Set<SkillId>(['pounce', 'lancecharge']);
+const SHOVE_DASH = new Set<SkillId>(['charge', 'antlercharge']);
+
 function startDash(game: Game, u: Unit, skill: SkillId, x: number, y: number, targetId: number): void {
   const def = skillDef(skill) as { cooldown: number; range: number; speed: number };
   const tick = game.state.tick;
-  const end = skill === 'pounce' ? { x, y } : dashEnd(game, u, x, y, def.range);
-  if (skill !== 'pounce' && len(end.x - u.x, end.y - u.y) < 0.75) {
+  const end = TARGETED_DASH.has(skill) ? { x, y } : dashEnd(game, u, x, y, def.range);
+  if (!TARGETED_DASH.has(skill) && len(end.x - u.x, end.y - u.y) < 0.75) {
     game.emit({ type: 'cantOrder', player: u.owner, reason: 'No open ground that way.' });
     u.order = null;
     return;
@@ -626,7 +640,8 @@ export function updateDashes(game: Game, units: readonly Unit[]): void {
     let tx = d.x;
     let ty = d.y;
     let target: Unit | undefined;
-    if (d.skill === 'pounce') {
+    const follows = TARGETED_DASH.has(d.skill);
+    if (follows) {
       target = game.unit(d.targetId);
       if (!target || !targetable(target)) {
         u.dash = null;
@@ -652,16 +667,16 @@ export function updateDashes(game: Game, units: readonly Unit[]): void {
     }
     u.x = nx;
     u.y = ny;
-    if (d.skill === 'charge' && !d.power) chargeHits(game, u, tx, ty);
-    if (d.skill === 'pounce' && target && len(target.x - u.x, target.y - u.y) - target.radius - u.radius <= 0.15) {
+    if (SHOVE_DASH.has(d.skill) && !d.power) chargeHits(game, u, tx, ty);
+    if (follows && target && len(target.x - u.x, target.y - u.y) - target.radius - u.radius <= 0.15) {
       landPounce(game, u, target);
       continue;
     }
-    if (d.skill === 'pounce' && len(u.x - d.x, u.y - d.y) > CONFIG.skills.pounce.range + 2) {
+    if (follows && len(u.x - d.x, u.y - d.y) > (skillDef(d.skill) as { range: number }).range + 2) {
       u.dash = null; // the prey got away
       continue;
     }
-    if (k >= 1 && d.skill !== 'pounce') endDash(game, u);
+    if (k >= 1 && !follows) endDash(game, u);
   }
 }
 
@@ -681,16 +696,23 @@ function endDash(game: Game, u: Unit): void {
 }
 
 function landPounce(game: Game, u: Unit, t: Unit): void {
+  const skill = u.dash!.skill;
   u.dash = null;
-  dealDamage(game, u.id, u.owner, t, CONFIG.skills.pounce.damage, 'normal');
-  game.emit({ type: 'skill', player: u.owner, id: u.id, skill: 'pounce', phase: 'fire', targetId: t.id, x: u.x, y: u.y });
+  if (skill === 'lancecharge') {
+    const l = CONFIG.skills.lancecharge;
+    interrupt(game, t);
+    t.stun = Math.max(t.stun, secondsToTicks(l.stun));
+    t.swing = 0;
+    dealDamage(game, u.id, u.owner, t, l.damage, 'normal');
+  } else dealDamage(game, u.id, u.owner, t, CONFIG.skills.pounce.damage, 'normal');
+  game.emit({ type: 'skill', player: u.owner, id: u.id, skill, phase: 'fire', targetId: t.id, x: u.x, y: u.y });
   fightOn(game, u, t.id);
 }
 
 /** Enemies in the charge's way: hurt, dazed and shoved aside (only onto open ground). */
 function chargeHits(game: Game, u: Unit, tx: number, ty: number): void {
-  const c = CONFIG.skills.charge;
   const d = u.dash!;
+  const c = d.skill === 'antlercharge' ? CONFIG.skills.antlercharge : CONFIG.skills.charge;
   const dir = datan2(ty - u.y, tx - u.x);
   for (const e of game.units()) {
     if (!isEnemy(game, u.owner, e.owner) || !targetable(e) || d.hit.includes(e.id)) continue;
@@ -700,7 +722,7 @@ function chargeHits(game: Game, u: Unit, tx: number, ty: number): void {
     const side = (dcos(dir) * (e.y - u.y) - dsin(dir) * (e.x - u.x)) >= 0 ? 1 : -1;
     const px = -dsin(dir) * side;
     const py = dcos(dir) * side;
-    for (const f of [1, 0.5]) {
+    for (const f of unshovable(e) ? [] : [1, 0.5]) {
       const nx = e.x + px * c.push * f + dcos(dir) * 0.3;
       const ny = e.y + py * c.push * f + dsin(dir) * 0.3;
       if (game.nav.canStand(nx, ny, e.radius)) {

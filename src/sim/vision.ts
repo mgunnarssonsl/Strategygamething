@@ -12,6 +12,7 @@ import { CONFIG } from './config';
 import { rulesOf } from './rules';
 import type { Game } from './game';
 import type { Building, Entity, RememberedBuilding, Unit } from './types';
+import { prowlerDetected, prowling, scentedBy } from './troopskills';
 
 /** Is the centre of tile (tx, ty) within r of (x, y)? The one rule for what a circle of sight covers. */
 function inDisc(tx: number, ty: number, x: number, y: number, r2: number): boolean {
@@ -166,7 +167,14 @@ export class Vision {
   /** Can `player` see this entity right now? Own entities always. */
   canSee(player: number, e: Entity): boolean {
     if (e.owner === player) return true;
-    if (e.kind === 'unit') return !e.hidden && this.isVisible(player, Math.floor(e.x), Math.floor(e.y));
+    if (e.kind === 'unit') {
+      if (e.hidden) return false;
+      // Scent Trail: followed through the fog.
+      if (e.buffs.length && scentedBy(e, player)) return true;
+      if (!this.isVisible(player, Math.floor(e.x), Math.floor(e.y))) return false;
+      // A prowling Fox is seen only from close by.
+      return !prowling(e) || prowlerDetected(this.game, player, e);
+    }
     if (e.kind === 'building') return this.seesBuilding(player, e);
     return this.isExplored(player, Math.floor(e.x), Math.floor(e.y));
   }

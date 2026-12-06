@@ -11,6 +11,7 @@ import { findPath, smoothPath, type GoalRect } from './pathfinding';
 import { TERRAIN, type Footprint, type MoveGoal, type Unit } from './types';
 import { datan2, dcos, dsin, len } from './dmath';
 import { speedFactor } from './elite';
+import { planted } from './troopskills';
 
 export function distToRect(x: number, y: number, f: Footprint): number {
   const dx = x < f.tx ? f.tx - x : x > f.tx + f.w ? x - (f.tx + f.w) : 0;
@@ -258,9 +259,11 @@ function separate(game: Game, units: Unit[]): void {
           const bMoving = b.move?.state === 'moving';
           // Movers mostly shove idle units aside rather than being blocked.
           let wa = aMoving === bMoving ? 0.5 : aMoving ? 0.2 : 0.8;
-          // Units holding position are never shoved.
-          if (a.order?.type === 'hold') wa = b.order?.type === 'hold' ? 0.5 : 0;
-          else if (b.order?.type === 'hold') wa = 1;
+          // Units holding position (or planted: Take Root, Longshot, Brace Frame) are never shoved.
+          const aFixed = a.order?.type === 'hold' || planted(a);
+          const bFixed = b.order?.type === 'hold' || planted(b);
+          if (aFixed) wa = bFixed ? 0.5 : 0;
+          else if (bFixed) wa = 1;
           push(a, -dx * overlap * wa, -dy * overlap * wa);
           push(b, dx * overlap * (1 - wa), dy * overlap * (1 - wa));
         }

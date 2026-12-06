@@ -314,7 +314,8 @@ describe('styles over a match', () => {
   }, 120_000);
 
   it('the Warden builds the most towers; the Warlord raises its hero before its Barracks', () => {
-    const towers = (s: StyleId) => match(s).g.buildings().filter((b) => b.owner === 0 && b.type === 'tower').length;
+    // Towers built over the match (not those still standing: fights decide that).
+    const towers = (s: StyleId) => match(s).g.player(0).stats.built.tower ?? 0;
     expect(towers('warden')).toBeGreaterThan(towers('balanced'));
     const built = (s: StyleId, t: string) => match(s).g.player(0).stats.built[t as 'altar'] ?? 0;
     expect(built('warlord', 'altar')).toBeGreaterThan(0);

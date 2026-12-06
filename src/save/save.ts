@@ -18,7 +18,7 @@ import type { GameState } from '../sim/types';
 import type { ReplayLog } from '../replay/replay';
 
 export const SAVE_FORMAT = 'ironvale-save';
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** The match settings a save was started with (same shape as the start screen's). */
 export interface SavedMatch {
@@ -115,6 +115,23 @@ const MIGRATIONS: Record<number, (save: Record<string, unknown>) => Record<strin
       if (e.kind === 'unit' && Array.isArray(e.buffs)) e.buffs = (e.buffs as Array<{ kind: string }>).filter((b) => b.kind !== 'briar');
     }
     for (const p of state?.projectiles ?? []) delete p.slow;
+    return save;
+  },
+  // 7 -> 8: troop abilities. Units gain a mode (none yet). The Slinger's Briar Patch became
+  // Thorn Volley: an unfinished Briar Patch order is dropped and its cooldown forgotten (patches
+  // already on the ground wither as before). Shift Form moved to V (keys are not saved).
+  7: (save) => {
+    const state = save.state as { entities?: Record<string, Record<string, unknown>> } | undefined;
+    for (const e of Object.values(state?.entities ?? {})) {
+      if (e.kind !== 'unit') continue;
+      e.mode ??= null;
+      const o = e.order as { type?: string; skill?: string } | null | undefined;
+      if (o?.type === 'skill' && o.skill === 'briarpatch') e.order = null;
+      const ready = e.ready as Record<string, number> | undefined;
+      if (ready) delete ready.briarpatch;
+      const dash = e.dash as { skill?: string } | null | undefined;
+      if (dash?.skill === 'briarpatch') e.dash = null;
+    }
     return save;
   },
 };

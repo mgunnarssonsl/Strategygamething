@@ -174,15 +174,11 @@ function clash(a: FactionId, b: FactionId, seed: number, mirror: boolean, noCry 
           if (tgt && !castProblem(g, h, q, def.target === 'enemy' ? tgt.id : -1, tgt.x, tgt.y))
             g.issue({ type: 'cast', player: p, units: [h.id], ability: q, targetId: def.target === 'enemy' ? tgt.id : -1, x: tgt.x, y: tgt.y });
         }
-        // Slingers lay Briar Patches by the computer's rule: on two or more melee enemies close by.
+        // Slingers loose a Thorn Volley by the computer's rule: when enemies stand three together in reach.
         if (t % 10 === 0)
-          for (const sl of mine.filter((u) => u.type === 'slinger' && (u.ready.briarpatch ?? 0) <= g.state.tick && u.order?.type !== 'skill')) {
-            const ch = theirs.filter((e) => CONFIG.units[e.type].attack.range < 1.5 && Math.hypot(e.x - sl.x, e.y - sl.y) < CONFIG.ai.briarRange);
-            if (ch.length < 2) continue;
-            const cx = ch.reduce((a, e) => a + e.x, 0) / ch.length, cy = ch.reduce((a, e) => a + e.y, 0) / ch.length;
-            if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) continue;
-            g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'briarpatch', targetId: -1, x: cx, y: cy });
-            g.issue({ type: 'attackMove', player: p, units: [sl.id], x: p === 0 ? 50 : 6, y: 13, queued: true });
+          for (const sl of mine.filter((u) => u.type === 'slinger' && (u.ready.volley ?? 0) <= g.state.tick)) {
+            const crowd = theirs.some((e) => Math.hypot(e.x - sl.x, e.y - sl.y) < 7 && theirs.filter((o) => Math.hypot(o.x - e.x, o.y - e.y) <= CONFIG.skills.volley.radius).length >= 3);
+            if (crowd) g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'volley', targetId: -1 });
           }
         // Crown waiting out the Warcry: its own cry once Myrclan's warriors are winded.
         const waitFor = punish === f && !theirs.some((e) => e.buffs.some((b) => b.kind === 'winded'));
@@ -246,14 +242,12 @@ function kit(g: Game, p: number, f: FactionId, h: Unit, mine: Unit[], theirs: Un
     if (cry && HERO[f].cry && engaged >= 3 && !castProblem(g, h, HERO[f].cry!, -1)) g.issue({ type: 'cast', player: p, units: [h.id], ability: HERO[f].cry!, targetId: -1 });
   }
 }
-function seedBriar(g: Game, p: number, sl: Unit, theirs: Unit[], home: number, min = 2) {
-  if ((sl.ready.briarpatch ?? 0) > g.state.tick || sl.order?.type === 'skill') return false;
-  const ch = theirs.filter((e) => CONFIG.units[e.type].attack.range < 1.5 && Math.hypot(e.x - sl.x, e.y - sl.y) < 6);
+// (Briar Patch was replaced by Thorn Volley: the Slinger's tool is now a volley at a crowd.)
+function seedBriar(g: Game, p: number, sl: Unit, theirs: Unit[], _home: number, min = 2) {
+  if ((sl.ready.volley ?? 0) > g.state.tick) return false;
+  const ch = theirs.filter((e) => Math.hypot(e.x - sl.x, e.y - sl.y) < 7);
   if (ch.length < min) return false;
-  const cx = ch.reduce((a, e) => a + e.x, 0) / ch.length, cy = ch.reduce((a, e) => a + e.y, 0) / ch.length;
-  if (g.state.zones.some((z) => z.kind === 'briar' && z.owner === p && Math.hypot(z.x - cx, z.y - cy) < z.radius)) return false;
-  g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'briarpatch', targetId: -1, x: cx, y: cy });
-  g.issue({ type: 'move', player: p, units: [sl.id], x: home, y: 14, queued: true });
+  g.issue({ type: 'skill', player: p, units: [sl.id], skill: 'volley', targetId: -1 });
   return true;
 }
 function campaign(enemy: FactionId, mode: 'stand' | 'rhythm', chase: boolean, seed: number, regrow = true) {
@@ -478,8 +472,10 @@ function retreat(enemy: FactionId, patch: boolean, seed: number) {
   for (const u of alive(g, w)) {
     if (patch && u.type === 'slinger') {
       // Each Slinger seeds a patch just in front of the chasers, then runs.
-      g.issue({ type: 'skill', player: 0, units: [u.id], skill: 'briarpatch', targetId: -1, x: fx + 1.5, y: fy + ((u.id % 3) - 1) * 1.5 });
-      g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14, queued: true });
+      void fx;
+      void fy;
+      g.issue({ type: 'skill', player: 0, units: [u.id], skill: 'volley', targetId: -1 });
+      g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14 });
     } else g.issue({ type: 'move', player: 0, units: [u.id], x: 138, y: 14 });
   }
   g.issue({ type: 'attackMove', player: 1, units: ids(foes), x: 138, y: 14 });

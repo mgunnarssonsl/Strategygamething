@@ -4,8 +4,8 @@
 //   a daze), after which it is winded for a while (slower, softer, slower to strike). A raised
 //   shield turns the Gore aside and staggers the rider instead.
 // - Thornwild controls the rhythm: regrowth waits until a unit has neither been hurt nor fought
-//   for a while, then mends a flat amount plus a share of its health; Briar Slinger thorns
-//   briefly slow what they hit.
+//   for a while, then mends a flat amount plus a share of its health. (Its troop abilities are
+//   tested in troopskills.test.ts.)
 // - Crown holds the line: done with stats (heavier Guards, softer Archers), not a mechanic.
 import { describe, expect, it } from 'vitest';
 import { CONFIG, secondsToTicks } from '../src/sim/config';
@@ -109,30 +109,6 @@ describe('Thornwild rhythm', () => {
     g.issue({ type: 'move', player: 0, units: [s.id], x: 2, y: 10.5 });
     run(g, secondsToTicks(W.regenDelay + 10));
     expect(s.hp).toBeGreaterThan(100 + (W.unitRegen + W.unitRegenShare * s.maxHp) * 8);
-  });
-
-  it('a Briar Patch slows enemies inside it (moving and striking), not outside, and withers away', () => {
-    const g = emptyGame(40, 20);
-    g.player(0).faction = 'wild';
-    g.player(1).faction = 'crown';
-    const s = g.addUnit('slinger', 0, 10.5, 10.5);
-    const inside = g.addUnit('guard', 1, 14.5, 10.5);
-    const outside = g.addUnit('guard', 1, 14.5, 16.5);
-    for (const u of [inside, outside]) g.issue({ type: 'hold', player: 1, units: [u.id] });
-    const B = CONFIG.skills.briarpatch;
-    g.issue({ type: 'skill', player: 0, units: [s.id], skill: 'briarpatch', targetId: -1, x: 14.5, y: 10.5 });
-    run(g, 10);
-    expect(g.state.zones.some((z) => z.kind === 'briar')).toBe(true);
-    expect(inside.buffs.find((b) => b.kind === 'slow')?.amount).toBe(B.slow);
-    expect(moveSpeed(inside)).toBeCloseTo(CONFIG.units.guard.speed * (1 - B.slow), 5);
-    expect(outside.buffs.some((b) => b.kind === 'slow')).toBe(false);
-    // On cooldown: a second patch is refused.
-    g.issue({ type: 'skill', player: 0, units: [s.id], skill: 'briarpatch', targetId: -1, x: 14.5, y: 16.5 });
-    run(g, 2);
-    expect(g.state.zones.filter((z) => z.kind === 'briar')).toHaveLength(1);
-    run(g, secondsToTicks(B.seconds) + 20);
-    expect(g.state.zones.some((z) => z.kind === 'briar')).toBe(false);
-    expect(inside.buffs.some((b) => b.kind === 'slow')).toBe(false);
   });
 });
 

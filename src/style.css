@@ -1606,3 +1606,26 @@ details.more summary {
 .detail-card .detail > :not(.row) {
   column-span: all;
 }
+
+/* ---- Veteran specialization: choice cards, journey line, mixed-group banner ---- */
+.spec-chooser{margin:0 0 8px;padding:6px 8px;border:1px solid #e6c98a;border-radius:6px;background:linear-gradient(#3a2d17e6,#241b0fe6);box-shadow:0 0 10px #ffd98a33}
+.spec-head{font-family:var(--serif);color:#ffe9b0;font-weight:700;font-size:13px;margin-bottom:5px}
+.spec-cards{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.spec-card{display:flex;gap:7px;padding:5px 6px;border:1px solid var(--edge-strong);border-radius:5px;background:linear-gradient(#2c2319,#1e1811)}
+.spec-card.unavailable{opacity:.78;border-style:dashed}
+.spec-art{flex:none;width:46px;height:46px;border-radius:4px;border:1px solid var(--edge-strong);object-fit:cover}
+.spec-body{min-width:0;display:flex;flex-direction:column;gap:1px;font-size:11.5px;line-height:1.25}
+.spec-name{font-family:var(--serif);color:var(--title);font-size:14px;font-weight:700}
+.spec-role{color:#cfe8a8;font-size:11px}
+.spec-desc{color:var(--muted)}
+.spec-cost i{font-style:normal}.spec-cost i.g:before{content:"● ";color:var(--gold)}.spec-cost i.w:before{content:"▮ ";color:var(--wood)}
+.spec-why{color:#ffb08a;font-weight:600}
+.spec-pick{margin-top:3px;align-self:flex-start;padding:3px 9px;font:inherit;font-weight:700;color:#ffe9b0;background:linear-gradient(#6b5226,#46351a);border:1px solid #e6c98a;border-radius:4px;cursor:pointer}
+.spec-pick:disabled{color:var(--muted);background:#2a2219;border-color:var(--edge);cursor:default}
+.spec-pick:hover:not(:disabled){filter:brightness(1.2)}
+.spec-journey{margin:0 0 6px;padding:4px 8px;border:1px solid #e6c98a;border-radius:5px;color:#ffe9b0;background:#3a2d17cc;font-size:12px}
+.vet-banner{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 6px;padding:4px 6px;border:1px solid #e6c98a;border-radius:5px;background:#3a2d17cc;font-size:12px;color:#ffe9b0}
+.vet-pick{display:flex;align-items:center;gap:4px;padding:2px 7px 2px 2px;font:inherit;color:var(--text);background:linear-gradient(#30261b,#1d160f);border:1px solid #e6c98a;border-radius:4px;cursor:pointer}
+.vet-art{width:22px;height:22px;border-radius:3px;object-fit:cover}
+.portrait-icon.vet{left:2px;right:auto;color:#ffd84a;font-size:13px}
+.cmd.mode.active::after{content:"ON";position:absolute;left:2px;top:1px;font-size:9px;font-weight:700;color:#7dff6a;text-shadow:0 1px 1px #000}
