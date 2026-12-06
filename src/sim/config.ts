@@ -231,7 +231,7 @@ export const CONFIG = {
       carryWood: 10,
       mineSeconds: 2.0,
       /** Tenders coax wood from living trees: slower, but the tree is never used up. */
-      chopSeconds: 0.95,
+      chopSeconds: 0.875,
       woodPerChop: 1,
       cost: { gold: 70, wood: 0 },
       trainSeconds: 15,

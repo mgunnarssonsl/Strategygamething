@@ -247,3 +247,33 @@ replacing casts and skills in the withdrawal scenarios.
 - Few long games (16 of 216 over 20 minutes): long-game balance is essentially unmeasured.
 - Scenarios are small and scripted; they show whether a mechanic has an effect, not its value in
   real play.
+
+## Troop abilities round (Dec 2026)
+
+AI-vs-AI tournaments (hard, 4 styles × 3 maps × 3 seeds × both seats = 72 games per matchup).
+Share = first-named faction's share of decided games, 95% interval. These are automated
+evidence about the computer players, not human playtesting.
+
+| run | what changed | crown v myr | crown v wild | wild v myr |
+|---|---|---|---|---|
+| bgwood-8a2bfff | baseline before abilities | 54% (43-65) | 47% (36-59) | 58% (46-69) |
+| abilities-812f325 | all troop abilities | 34% (24-45) | 47% (36-59) | 38% (28-50) |
+| abilities-adb45ca | Javelin 30→20 dmg, slow 40→25%; Longshot attack slow 35→15% | 47% (36-59) | 58% (47-69) | 36% (26-48) |
+| abilities-5f04738 | Bellow taunt lasts 3 s (was: until re-ordered) | 49% (37-60) | 58% (47-69) | 43% (32-55) |
+| chop080 (patch) | Tender chop 0.95 → 0.8 s | – | 30% (20-41) | 56% (44-66) |
+| chop0875 (patch) | Tender chop 0.95 → 0.875 s (adopted) | – | 42% (31-53) | 35% (25-47) |
+
+Ablations of Wild v Myr at 5f04738's predecessor: without Take Root 35%, without Bellow 46%,
+without Thorn Volley 26% (Volley is Thornwild's most valuable new tool). Crown v Wild without
+Shield Wall 57%, without Longshot 51%; Wild v Myr without Javelin 39% — none of those single
+abilities explains Thornwild's drop.
+
+Economy at 10 minutes (abilities-5f04738): Thornwild gathers *more* wood than the others
+(2.7–3.1k vs 2.3–2.6k) but banks only 50–170 wood against 550–1100 unspent gold, and fields
+an army ~35% smaller. It was wood-starved; the Tender harvest (0.95 s per wood vs 0.6 for
+other workers) was the binding limit, so it was eased to 0.875 s. Tenders remain the slowest
+gatherers (trees they work are never used up).
+
+Open: Wild v Myr results are not monotonic across the three harvest settings (43/35/56%), so
+run-to-run noise (about ±10 points at 72 games) dominates there; Myrclan may be a slight
+favourite overall. More seeds, or human games, are needed before another change.
