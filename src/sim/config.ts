@@ -80,7 +80,7 @@ export const CONFIG = {
     },
     guard: {
       name: 'Guard',
-      hp: 450,
+      hp: 470,
       speed: 2.7,
       radius: 0.35,
       /** Vision radius in tiles. */
@@ -121,7 +121,7 @@ export const CONFIG = {
       /** Experience granted to the killer's nearby hero, and gold bounty to the killer. */
       xp: 35,
       bounty: 0,
-      attack: { type: 'pierce' as AttackType, damage: 15, range: 5.5, cooldown: 1.5, windup: 0.45, acquire: 7, projectileSpeed: 12, minRange: 0, splash: 0 },
+      attack: { type: 'pierce' as AttackType, damage: 16, range: 5.5, cooldown: 1.5, windup: 0.45, acquire: 7, projectileSpeed: 12, minRange: 0, splash: 0 },
     },
     // A scout: fast, sharp-eyed, cheap; it does not pick fights.
     outrider: {
@@ -606,7 +606,7 @@ export const CONFIG = {
     // Holds the line: a spear that bites deep into riders and beasts (see VS_MOUNTED).
     boarguard: {
       name: 'Boar Guard',
-      hp: 430,
+      hp: 410,
       speed: 2.6,
       radius: 0.37,
       sight: 8,

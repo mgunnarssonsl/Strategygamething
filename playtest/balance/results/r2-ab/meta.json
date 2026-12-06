@@ -1,0 +1,6 @@
+{"tag": "r2-a", "commit": "d73a8c2", "date": "2026-12-06T22:17:57Z",
+ "matches": "crown-wild crown-myr wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "3,4,5", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"units\":{\"boarguard\":{\"hp\":410},\"guard\":{\"hp\":480},\"archer\":{\"attack\":{\"damage\":16}}}}",
+ "mappatch": null}
