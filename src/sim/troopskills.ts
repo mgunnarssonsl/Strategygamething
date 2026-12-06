@@ -205,6 +205,7 @@ export function rangedTakenFactor(game: Game, t: Unit, ranged: boolean): number 
 // ---- Prowl and Scent Trail: who sees whom ---------------------------------------------
 
 let detectTick = -1;
+let detectGame: Game | null = null;
 const detectCache = new Map<number, boolean>();
 
 /**
@@ -212,8 +213,10 @@ const detectCache = new Map<number, boolean>();
  * within `detect` tiles of it. Pure function of the state (cached per tick).
  */
 export function prowlerDetected(game: Game, player: number, u: Unit): boolean {
-  if (game.state.tick !== detectTick) {
+  // Per game and tick: two games in one process (a replay check beside a match) never share it.
+  if (game.state.tick !== detectTick || game !== detectGame) {
     detectTick = game.state.tick;
+    detectGame = game;
     detectCache.clear();
   }
   const key = u.id * 64 + player;
