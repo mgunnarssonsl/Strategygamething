@@ -1365,7 +1365,7 @@ export const CONFIG = {
   specialize: {
     sentinel: { role: 'Defender · Shield Stance', from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A heavier shield and Shield Stance: braced, it shrugs off arrows and blows but moves and strikes slowly.' },
     bearwarden: { role: 'Rider · mounts a War Bear', from: 'guard', at: 'smithy', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A bear handler with a war hammer. Can ride a War Bear, becoming a Bear Rider.' },
-    barksentinel: { role: 'Defender · Bark Shield', from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'Z', desc: 'A living bark shield and Bark Shield: covers an ally in bark that soaks up damage.' },
+    barksentinel: { role: 'Defender · Bark Shield', from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'Z', desc: 'A rooted bark warrior. Bark Shield covers an ally (or itself) in bark that soaks up damage.' },
     wolfkeeper: { role: 'Rider · mounts a Nature Wolf', from: 'thornguard', at: 'barkweaver', cost: { gold: 85, wood: 40 }, hotkey: 'X', desc: 'A wolf tracker with a hunting spear. Can ride a Nature Wolf, becoming a Wolf Rider.' },
     tusksentinel: { role: 'Defender · Brace', from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'Z', desc: 'A great hide-and-bone tusk shield and Brace: braced, it shrugs off blows from the front, but is slow and open to flanking.' },
     lizardkeeper: { role: 'Rider · mounts an Armored Lizard', from: 'boarguard', at: 'scrapforge', cost: { gold: 100, wood: 25 }, hotkey: 'X', desc: 'A lizard handler with a hook spear. Can ride an Armored Lizard, becoming a Lizard Rider.' },
