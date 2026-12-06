@@ -274,6 +274,10 @@ an army ~35% smaller. It was wood-starved; the Tender harvest (0.95 s per wood v
 other workers) was the binding limit, so it was eased to 0.875 s. Tenders remain the slowest
 gatherers (trees they work are never used up).
 
-Open: Wild v Myr results are not monotonic across the three harvest settings (43/35/56%), so
-run-to-run noise (about ±10 points at 72 games) dominates there; Myrclan may be a slight
-favourite overall. More seeds, or human games, are needed before another change.
+Settled (wm-combined, commit edebd73): 360 Wild v Myr games (seeds 3–17, 4 styles, 3 maps,
+both seats) give Thornwild **36% (31–41%)** of decided games. Myrclan is favoured on every
+map (31–40%) and against every style (30–40%); the gap is widest in games decided before
+14 minutes (25%, 18–33%) and narrows later (43–44%). The 3-seed runs above were noise around
+this value. Scripted equal-cost line fights (4 melee + ranged, no economy) agreed: a
+Thornguard/Slinger line lost to a Boar Guard/Gnoll line by roughly half its value, with or
+without abilities — the gap is in early army strength, not in the new abilities.
