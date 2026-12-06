@@ -1,0 +1,6 @@
+{"tag": "myroff-hurl", "commit": "f6033f9", "date": "2026-12-06T22:01:38Z",
+ "matches": "crown-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "3,4,5,6", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"skills\":{\"hurl\":{\"cooldown\":1000000}}}",
+ "mappatch": null}
