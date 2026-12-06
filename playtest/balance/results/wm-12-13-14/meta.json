@@ -1,0 +1,6 @@
+{"tag": "wm-12-13-14", "commit": "edebd73", "date": "2026-12-06T19:15:48Z",
+ "matches": "wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "12,13,14", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": null,
+ "mappatch": null}
