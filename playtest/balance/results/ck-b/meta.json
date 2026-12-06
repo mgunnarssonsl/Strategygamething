@@ -1,0 +1,6 @@
+{"tag": "ck-b", "commit": "38569e9", "date": "2026-12-06T21:52:30Z",
+ "matches": "crown-wild crown-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "6,7,8", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"units\":{\"thornguard\":{\"hp\":370},\"slinger\":{\"cost\":{\"wood\":35}},\"tender\":{\"chopSeconds\":0.95}},\"skills\":{\"shieldwall\":{\"speed\":0.85},\"lancecharge\":{\"damage\":55},\"rescue\":{\"heal\":140}}}",
+ "mappatch": null}
