@@ -116,6 +116,7 @@ function orderStatus(game: Game, u: Unit): string {
 
 const BUFF_NAMES: Record<BuffKind, string> = {
   cry: 'Battle Cry',
+  taunted: 'Taunted by a Bellow',
   mark: "Hunter's Mark",
   slow: 'Slowed',
   ward: 'Warded (+armor)',

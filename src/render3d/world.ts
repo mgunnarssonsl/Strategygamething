@@ -1898,6 +1898,7 @@ export class World3D {
 const ZONE_COLORS: Record<'trap' | 'mist' | 'bog' | 'spirits' | 'briar', string> = { briar: '#5a2f14', bog: '#3a4a5a', mist: '#7dff8a', spirits: '#9ad8ff', trap: '#c08040' };
 const BUFF_COLORS: Record<BuffKind, string> = {
   winded: '#9a9a8a',
+  taunted: '#e04a2a',
   frenzy: '#ff3a2a',
   howl: '#b8e85a',
   cry: '#ff9a3a',

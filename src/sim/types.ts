@@ -96,7 +96,7 @@ export interface HeroState {
  * (amount = the player hunting it), hunting (a wolf on the hunt: amount = the prey's id) and
  * scent (amount = the player who can see it through fog).
  */
-export type BuffKind = 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy' | 'howl' | 'volley' | 'link' | 'linked' | 'hunted' | 'hunting' | 'scent';
+export type BuffKind = 'cry' | 'mark' | 'slow' | 'ward' | 'root' | 'shield' | 'endure' | 'winded' | 'frenzy' | 'howl' | 'volley' | 'link' | 'linked' | 'hunted' | 'hunting' | 'scent' | 'taunted';
 
 export interface Buff {
   /** root: cannot move (can still fight). shield: absorbs `amount` more damage. */

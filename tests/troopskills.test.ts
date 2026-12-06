@@ -421,6 +421,23 @@ describe('Myrclan abilities', () => {
     expect(b.buffs.find((x) => x.kind === 'ward')?.amount).toBe(S.bellow.armor);
   });
 
+  it('the taunt is short: afterwards the soldier attack-moves on to where it was going', () => {
+    const g = arena('myr', 'crown');
+    const b = g.addUnit('boarguard', 0, 10.5, 10.5);
+    b.hp = b.maxHp = 1e6;
+    g.issue({ type: 'hold', player: 0, units: [b.id] });
+    const e = g.addUnit('archer', 1, 12.5, 10.5);
+    g.issue({ type: 'attackMove', player: 1, units: [e.id], x: 30.5, y: 10.5 });
+    run(g, 2);
+    g.issue({ type: 'skill', player: 0, units: [b.id], skill: 'bellow', targetId: -1 });
+    run(g, 2);
+    expect(e.order?.type === 'attack' && e.order.targetId).toBe(b.id);
+    run(g, sec(S.bellow.taunt) + 2);
+    expect(e.buffs.some((x) => x.kind === 'taunted')).toBe(false);
+    expect(e.order?.type).toBe('attackMove');
+    if (e.order?.type === 'attackMove') expect([e.order.x, e.order.y]).toEqual([30.5, 10.5]);
+  });
+
   it('Barbed Javelin hurts and slows; Scent Trail shows the target through fog', () => {
     const g = arena('myr', 'crown', 60, 20);
     const n = g.addUnit('gnoll', 0, 10.5, 10.5);

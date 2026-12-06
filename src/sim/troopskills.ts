@@ -134,6 +134,13 @@ export function updateTroopSkills(game: Game, units: readonly Unit[]): void {
       if (u.mode?.skill === 'prowl' && (u.fought > m.start || u.hurt > m.start)) endMode(game, u);
       if (second && modeOn(u, 'takeroot') && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + S().takeroot.regen * rootBoost(game, u.owner));
     }
+    // A Bellow's taunt runs out: back to the attack-move it interrupted.
+    const taunt = buff(u, 'taunted');
+    if (taunt && taunt.until - tick <= 1) {
+      const o = u.order;
+      if (o?.type === 'attack' && !o.auto && o.targetId === taunt.amount) u.order = { type: 'attackMove', x: o.anchorX, y: o.anchorY, targetId: -1 };
+      u.buffs = u.buffs.filter((b) => b !== taunt);
+    }
     const link = buff(u, 'link');
     if (link && (link.until - tick) % TICK_RATE === 0 && link.until > tick) pulseLink(game, u, link, units);
   }
@@ -343,8 +350,13 @@ export function instantTroopSkill(game: Game, u: Unit, skill: SkillId): void {
     for (const e of game.units()) {
       if (!isEnemy(game, u.owner, e.owner) || !targetable(e) || e.hero || isWorker(e.type) || !canAttack(e) || e.dash) continue;
       if (len(e.x - u.x, e.y - u.y) - e.radius > b.radius) continue;
-      e.order = { type: 'attack', targetId: u.id, auto: false, anchorX: e.x, anchorY: e.y, lastX: u.x, lastY: u.y };
+      // A short taunt: when it ends the soldier attack-moves on to where it was heading
+      // (kept in the anchor), or holds the ground it stood on.
+      const was = e.order;
+      const back = was?.type === 'attackMove' ? { x: was.x, y: was.y } : was?.type === 'attack' ? { x: was.anchorX, y: was.anchorY } : { x: e.x, y: e.y };
+      e.order = { type: 'attack', targetId: u.id, auto: false, anchorX: back.x, anchorY: back.y, lastX: u.x, lastY: u.y };
       e.move = null;
+      setBuff(e, 'taunted', tick + secondsToTicks(b.taunt), u.id);
     }
   }
   game.emit({ type: 'skill', player: u.owner, id: u.id, skill, phase: 'fire', targetId: -1, x: u.x, y: u.y });
