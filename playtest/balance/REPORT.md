@@ -281,3 +281,31 @@ map (31–40%) and against every style (30–40%); the gap is widest in games de
 this value. Scripted equal-cost line fights (4 melee + ranged, no economy) agreed: a
 Thornguard/Slinger line lost to a Boar Guard/Gnoll line by roughly half its value, with or
 without abilities — the gap is in early army strength, not in the new abilities.
+
+## Early units and the three-way fix (Dec 2026)
+
+Equal-cost fights (8 seeds, no abilities): Thornguard lost to Boar Guard by 35% and to Guard
+by 38% of value; Slinger lost to Gnoll by 31% and to Archer by 35%. Re-running the pre-ability
+baseline (8a2bfff) on 144 more games confirmed Crown had been even (≈51% v Myr, ≈55% v Wild)
+and fell to ≈38% against both after the troop abilities. Ablating each side's whole kit showed
+the Myrclan kit was worth ≈10 points (no single ability: each 3–6), Crown's own kit ≈0, and
+Thornwild's ≈2 against Crown. Cheaper Crown units and stronger Crown abilities did not move the
+results; unit health/damage did.
+
+Adopted (d73a8c2, b33eaf7):
+- Myrclan kit trimmed: Bellow taunt 2 s / cooldown 26 s; Javelin 15 dmg / 16 s; Tonic 50 heal /
+  22 s; Hurl 40 dmg / 0.5 s knockdown; Scent cooldown 35 s. Boar Guard 430 → 410 hp.
+- Thornwild: Thornguard 320 → 350 hp; Slinger wood 50 → 40; Tender harvest back to 0.95 s.
+- Crown: Guard 450 → 470 hp (480 broke "Archers beat Guards"); Archer 15 → 16 damage.
+
+Confirmation on fresh seeds 9–14 (final-b33eaf7, 144 games per matchup):
+
+| matchup | first-named share | by map |
+|---|---|---|
+| crown v myr | 53% (45-61) | 48–58% |
+| crown v wild | 48% (40-56) | 46–51% |
+| wild v myr | 55% (47-63) | 50–62% |
+
+All three intervals contain 50%. Remaining tilts to watch: Thornwild v Myrclan on Highland (62%),
+and Thornwild still loses slightly more of the fast games against Myrclan (45% under 14 min).
+Computer players only; human games may differ.
