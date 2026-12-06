@@ -1,0 +1,6 @@
+{"tag": "early-b", "commit": "effef35", "date": "2026-12-06T21:26:13Z",
+ "matches": "crown-wild wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "6,7,8", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"units\":{\"thornguard\":{\"hp\":380,\"armor\":2},\"slinger\":{\"hp\":270,\"cost\":{\"wood\":35}},\"tender\":{\"chopSeconds\":0.95}}}",
+ "mappatch": null}
