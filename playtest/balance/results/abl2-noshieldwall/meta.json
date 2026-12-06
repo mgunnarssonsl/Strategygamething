@@ -1,0 +1,6 @@
+{"tag": "abl2-noshieldwall", "commit": "e457624", "date": "2026-12-06T18:55:13Z",
+ "matches": "crown-wild", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "3,4,5", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"skills\":{\"shieldwall\":{\"cooldown\":1000000}}}",
+ "mappatch": null}
