@@ -1,0 +1,6 @@
+{"tag": "final-a", "commit": "b33eaf7", "date": "2026-12-06T22:27:46Z",
+ "matches": "crown-wild crown-myr wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "9,10,11", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": null,
+ "mappatch": null}
