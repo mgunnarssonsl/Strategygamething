@@ -231,7 +231,7 @@ export const CONFIG = {
       carryWood: 10,
       mineSeconds: 2.0,
       /** Tenders coax wood from living trees: slower, but the tree is never used up. */
-      chopSeconds: 0.875,
+      chopSeconds: 0.95,
       woodPerChop: 1,
       cost: { gold: 70, wood: 0 },
       trainSeconds: 15,
@@ -247,7 +247,7 @@ export const CONFIG = {
     },
     thornguard: {
       name: 'Thornguard',
-      hp: 320,
+      hp: 350,
       speed: 2.8,
       radius: 0.35,
       sight: 8,
@@ -271,7 +271,7 @@ export const CONFIG = {
       radius: 0.3,
       sight: 9,
       pop: 2,
-      cost: { gold: 95, wood: 50 },
+      cost: { gold: 95, wood: 40 },
       trainSeconds: 17,
       trainedAt: 'den',
       requires: 'saplodge',
@@ -1418,11 +1418,11 @@ export const CONFIG = {
     rescue: { name: 'Rescue Prayer', units: ['cleric'], hotkey: 'R', target: 'ally', range: 5, cooldown: 20, heal: 100, ward: 3, seconds: 5, desc: 'An urgent prayer for one ally: heals 100 at once and gives +3 armor for 5 seconds. (Prayers still heal on their own.)' },
     deploy: { name: 'Brace Frame', units: ['mangonel'], hotkey: 'T', target: 'none', range: 0, cooldown: 3, setup: 2, pack: 1.5, bonus: 2.5, desc: 'Toggle: stakes the frame down (2 seconds): +2.5 range, but it cannot move. A Move or Attack-move order packs it up first (1.5 seconds).' },
     // Myrclan: breaks the line.
-    bellow: { name: 'Bellow', units: ['boarguard'], hotkey: 'Q', target: 'none', range: 0, cooldown: 20, radius: 2.5, armor: 2, seconds: 4, taunt: 3, desc: 'A furious bellow: enemy soldiers within 2.5 tiles turn to fight this Boar Guard for 3 seconds (heroes are not fooled), and it gains +2 armor for 4 seconds. They can be ordered away sooner.' },
-    javelin: { name: 'Barbed Javelin', units: ['gnoll'], hotkey: 'W', target: 'enemy', range: 6, cooldown: 14, damage: 20, slow: 0.25, slowSeconds: 3, desc: 'Hurls a barbed javelin at an enemy: 20 damage and slowed by 25% for 3 seconds. Runners do not get away.' },
-    scent: { name: 'Scent Trail', units: ['marshscout'], hotkey: 'F', target: 'enemy', range: 8, cooldown: 25, seconds: 20, desc: 'Marks an enemy unit with a reek: you see it wherever it goes, fog or not, for 20 seconds (not inside a mine).' },
-    tonic: { name: 'Bitter Tonic', units: ['toadshaman'], hotkey: 'R', target: 'ally', range: 5, cooldown: 18, heal: 70, desc: 'Forces a foul tonic down an ally: heals 70 and purges roots, slows, stuns, marks and exhaustion.' },
-    hurl: { name: 'Hurl Boulder', units: ['ogre'], hotkey: 'T', target: 'point', range: 9, cooldown: 22, damage: 55, splash: 1.8, stun: 0.8, speed: 8, desc: 'Heaves a huge boulder at a spot: it lands a moment later, crushing everything within 1.8 tiles and knocking them down for 0.8 seconds.' },
+    bellow: { name: 'Bellow', units: ['boarguard'], hotkey: 'Q', target: 'none', range: 0, cooldown: 26, radius: 2.5, armor: 2, seconds: 4, taunt: 2, desc: 'A furious bellow: enemy soldiers within 2.5 tiles turn to fight this Boar Guard for 2 seconds (heroes are not fooled), and it gains +2 armor for 4 seconds. They can be ordered away sooner.' },
+    javelin: { name: 'Barbed Javelin', units: ['gnoll'], hotkey: 'W', target: 'enemy', range: 6, cooldown: 16, damage: 15, slow: 0.25, slowSeconds: 3, desc: 'Hurls a barbed javelin at an enemy: 15 damage and slowed by 25% for 3 seconds. Runners do not get away.' },
+    scent: { name: 'Scent Trail', units: ['marshscout'], hotkey: 'F', target: 'enemy', range: 8, cooldown: 35, seconds: 20, desc: 'Marks an enemy unit with a reek: you see it wherever it goes, fog or not, for 20 seconds (not inside a mine).' },
+    tonic: { name: 'Bitter Tonic', units: ['toadshaman'], hotkey: 'R', target: 'ally', range: 5, cooldown: 22, heal: 50, desc: 'Forces a foul tonic down an ally: heals 50 and purges roots, slows, stuns, marks and exhaustion.' },
+    hurl: { name: 'Hurl Boulder', units: ['ogre'], hotkey: 'T', target: 'point', range: 9, cooldown: 22, damage: 40, splash: 1.8, stun: 0.5, speed: 8, desc: 'Heaves a huge boulder at a spot: it lands a moment later, crushing everything within 1.8 tiles (40 damage) and knocking them down for half a second.' },
     shift: { name: 'Shift Form', units: ['shifter', 'panther'], hotkey: 'V', target: 'none', range: 0, cooldown: 10, seconds: 1.5, desc: 'Takes 1.5 seconds to change between bark-armored warrior and swift panther. Health and cooldowns carry over.' },
   },
 
