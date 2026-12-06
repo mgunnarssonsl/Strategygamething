@@ -1,0 +1,6 @@
+{"tag": "chop080", "commit": "eb0cc13", "date": "2026-12-06T18:59:17Z",
+ "matches": "crown-wild wild-myr", "maps": "vales,river,highland", "styles": "balanced,raider,expander,warden",
+ "seeds": "3,4,5", "difficulty": "hard", "maxMinutes": 35,
+ "seats": "both (every game is played twice, factions swapped between the two starts)",
+ "patch": "{\"units\":{\"tender\":{\"chopSeconds\":0.8}}}",
+ "mappatch": null}
