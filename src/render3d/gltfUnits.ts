@@ -152,6 +152,7 @@ function convert(src: THREE.Group, teamHex: string): THREE.Group {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const { finish, color } = finishOf(mats[0].name, team, teamDark);
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const ao = g.getAttribute('color');
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     // Into the model's space, in the rest pose.
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, m.matrixWorld));
@@ -161,9 +162,10 @@ function convert(src: THREE.Group, teamHex: string): THREE.Group {
     const sw = new Float32Array(n * 4);
     const bi = boneIndex.get(pivotOf(m))!;
     for (let i = 0; i < n; i++) {
-      c[i * 3] = color.r;
-      c[i * 3 + 1] = color.g;
-      c[i * 3 + 2] = color.b;
+      const k = ao ? ao.getX(i) : 1;
+      c[i * 3] = color.r * k;
+      c[i * 3 + 1] = color.g * k;
+      c[i * 3 + 2] = color.b * k;
       si[i * 4] = bi;
       sw[i * 4] = 1;
     }
@@ -221,6 +223,7 @@ function convertSkinned(src: THREE.Group, teamHex: string): THREE.Group {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const { finish, color } = finishOf(mats[0].name, team, teamDark);
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const ao = g.getAttribute('color');
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, m.matrixWorld));
     const n = g.getAttribute('position').count;
@@ -230,9 +233,11 @@ function convertSkinned(src: THREE.Group, teamHex: string): THREE.Group {
     const idx = new Uint16Array(n * 4);
     const wts = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
-      c[i * 3] = color.r;
-      c[i * 3 + 1] = color.g;
-      c[i * 3 + 2] = color.b;
+      // Baked ambient occlusion (grey vertex colour), where the model has it.
+      const ak = ao ? ao.getX(i) : 1;
+      c[i * 3] = color.r * ak;
+      c[i * 3 + 1] = color.g * ak;
+      c[i * 3 + 2] = color.b * ak;
       for (let k = 0; k < 4; k++) {
         const bone = m.skeleton.bones[si.getComponent(i, k)];
         let b = boneIndex.get(bone);

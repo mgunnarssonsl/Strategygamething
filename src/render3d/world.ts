@@ -22,6 +22,10 @@ import { isKitMaterial, kitMaterial } from './kit';
 import { GLTF_UNITS, loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop, measureStride, UNIT_STRIDE, MAX_CYCLES } from './gltfUnits';
 import { STATIC_MODELS, hasStatic, loadStaticModels, makeMineStatic } from './gltfStatic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { beamTexture, crossTexture, moveArrowGeometry, ringTexture } from './fx';
 import { TREE_KINDS, treeShadowGeometry, decorGeometry, mineLook, mineModel, rockGeometry, saplingGeometry, stumpGeometry, treeGeometry, type MineModel, type TreeKind } from './envModels';
 import { paintGround } from './groundTexture';
@@ -120,6 +124,7 @@ export class World3D {
   private ripples: THREE.Mesh | null = null;
   /** Units wait (unseen) for the Blender models, a moment at most, rather than flash the old ones. */
   private unitModelsReady = false;
+  private composer: EffectComposer | null = null;
   /** A soft ring of radius 1 (the texture glows either side of the rim). */
   private ringGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2);
   private arrowGeo = moveArrowGeometry();
@@ -201,8 +206,8 @@ export class World3D {
     this.scene.background = new THREE.Color('#a9c2d6');
     this.scene.fog = new THREE.Fog('#a9c2d6', 70, 150);
 
-    this.scene.add(new THREE.HemisphereLight('#fff3dc', '#6f7d4c', 1.75));
-    this.sun = new THREE.DirectionalLight('#ffe9c4', 2.7);
+    this.scene.add(new THREE.HemisphereLight('#f4ecdc', '#5f6a48', 1.2));
+    this.sun = new THREE.DirectionalLight('#ffe4b8', 3.3);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -304,12 +309,16 @@ export class World3D {
 
   resize(w: number, h: number): void {
     this.renderer.setSize(w, h, false);
+    this.composer?.setSize(w, h);
     this.rig.resize(w, h);
   }
 
   /** Graphics settings: shadows and rendering resolution. */
-  applyGraphics(g: { shadows: boolean; resolution: number }): void {
+  applyGraphics(g: { shadows: boolean; ambientOcclusion: boolean; resolution: number }): void {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * g.resolution);
+    // Rebuilt at the new resolution when on.
+    this.setAmbientOcclusion(false);
+    this.setAmbientOcclusion(g.ambientOcclusion);
     if (this.renderer.shadowMap.enabled !== g.shadows) {
       this.renderer.shadowMap.enabled = g.shadows;
       this.sun.castShadow = g.shadows;
@@ -1132,8 +1141,38 @@ export class World3D {
     // Keep the shadow frustum centred on what the camera sees.
     const r = this.rig;
     this.sun.target.position.set(r.tx, 0, r.ty - 4);
-    this.sun.position.set(r.tx - 22, 40, r.ty + 14);
-    this.renderer.render(this.scene, r.camera);
+    this.sun.position.set(r.tx - 24, 32, r.ty + 16);
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, r.camera);
+  }
+
+  /**
+   * Ambient occlusion through a small post-processing chain: the scene into a multisampled
+   * HDR target, GTAO darkening creases and contact spots, then tone mapping to the screen.
+   */
+  private setAmbientOcclusion(on: boolean): void {
+    if (!on) {
+      this.composer?.dispose();
+      this.composer = null;
+      return;
+    }
+    if (this.composer) return;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const pr = this.renderer.getPixelRatio();
+    const target = new THREE.WebGLRenderTarget(size.x * pr, size.y * pr, { type: THREE.HalfFloatType, samples: 4 });
+    const c = new EffectComposer(this.renderer, target);
+    c.addPass(new RenderPass(this.scene, this.rig.camera));
+    const ao = new GTAOPass(this.scene, this.rig.camera, size.x, size.y);
+    ao.output = GTAOPass.OUTPUT.Default;
+    ao.blendIntensity = 0.85;
+    // World units are tiles (a soldier is about one tile tall).
+    ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    c.addPass(ao);
+    c.addPass(new OutputPass());
+    c.setPixelRatio(pr);
+    c.setSize(size.x, size.y);
+    this.composer = c;
   }
 
   /** Show the rally flag of the selected own production building. */

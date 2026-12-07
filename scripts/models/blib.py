@@ -509,7 +509,64 @@ def thin(budget):
     return total, after
 
 
-def export(path, budget=0):
+def _hemisphere(n=48):
+    """Fixed, evenly spread unit directions (a Fibonacci sphere): the AO bake is deterministic."""
+    out = []
+    golden = math.pi * (3 - math.sqrt(5))
+    for i in range(n):
+        z = 1 - 2 * (i + 0.5) / n
+        r = math.sqrt(max(0.0, 1 - z * z))
+        a = golden * i
+        out.append(Vector((math.cos(a) * r, math.sin(a) * r, z)))
+    return out
+
+
+def bake_ao(reach=0.16, strength=0.75):
+    """Ambient occlusion per vertex, by casting rays against the whole model, into the
+    active colour attribute 'Color' (grey, 1 = open). The game multiplies it into each
+    part's colour, so creases, armpits, the gap under a helmet and the inside of a cloak
+    darken while the model itself stays one cheap vertex-coloured mesh."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.get('cutter') and o.visible_get()]
+    verts, polys = [], []
+    for o in meshes:
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        mw = o.matrix_world
+        base = len(verts)
+        verts.extend(mw @ v.co for v in me.vertices)
+        polys.extend([base + i for i in p.vertices] for p in me.polygons)
+        ev.to_mesh_clear()
+    if not polys:
+        return
+    tree = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    dirs = _hemisphere()
+    for o in meshes:
+        me = o.data
+        mw = o.matrix_world
+        nm = mw.to_3x3().inverted_safe().transposed()
+        attr = me.color_attributes.get('Color') or me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
+        for v in me.vertices:
+            p = mw @ v.co
+            n = (nm @ v.normal).normalized()
+            hit = tot = 0.0
+            for d in dirs:
+                c = d.dot(n)
+                if c <= 0.05:
+                    continue
+                tot += c
+                loc, _, _, dist = tree.ray_cast(p + n * 0.004, d, reach)
+                if loc is not None:
+                    hit += c * (1 - dist / reach) ** 0.5
+            occ = hit / tot if tot else 0.0
+            g = 1 - strength * occ
+            attr.data[v.index].color = (g, g, g, 1.0)
+        me.color_attributes.active_color = attr
+        me.color_attributes.render_color_index = me.color_attributes.active_color_index
+
+
+def export(path, budget=0, ao=False):
     # Cutters and helper objects stay out of the file.
     if _SKINNED['on']:
         thinned = thin(budget)
@@ -521,6 +578,8 @@ def export(path, budget=0):
     for o in list(bpy.data.objects):
         if o.get('cutter'):
             o.hide_viewport = True
+    if ao:
+        bake_ao()
     bpy.ops.object.select_all(action='DESELECT')
     for o in bpy.data.objects:
         if not o.get('cutter'):
@@ -538,6 +597,7 @@ def export(path, budget=0):
         export_texcoords=False,
         export_normals=True,
         export_materials='EXPORT',
+        export_vertex_color='ACTIVE' if ao else 'NONE',
     )
     return thinned
 

@@ -16,6 +16,8 @@ export interface Settings {
   graphics: {
     /** Real-time shadows (the most expensive effect). */
     shadows: boolean;
+    /** Ambient occlusion: soft contact shading where things meet the ground and each other. */
+    ambientOcclusion: boolean;
     /** Rendering resolution as a share of the screen's (lower is faster). */
     resolution: number;
     healthBars: HealthBars;
@@ -37,7 +39,7 @@ export interface Settings {
 export function defaultSettings(): Settings {
   return {
     audio: { master: 0.7, interface: 0.6, combat: 0.7, economy: 0.7, alerts: 1, ambience: 0.4, muted: false },
-    graphics: { shadows: true, resolution: 1, healthBars: 'damaged', effects: 'full' },
+    graphics: { shadows: true, ambientOcclusion: true, resolution: 1, healthBars: 'damaged', effects: 'full' },
     camera: { panSpeed: 1, zoomSpeed: 1, edgePan: true },
     interface: { uiScale: 1, colorblind: false, pauseOnBlur: true },
     keys: defaultKeyMap(),
@@ -79,6 +81,7 @@ export function cleanSettings(raw: unknown): Settings {
     },
     graphics: {
       shadows: bool(g.shadows, d.graphics.shadows),
+      ambientOcclusion: bool(g.ambientOcclusion, d.graphics.ambientOcclusion),
       resolution: clamp(g.resolution, RANGES.resolution, d.graphics.resolution),
       healthBars: g.healthBars === 'always' || g.healthBars === 'selected' || g.healthBars === 'damaged' ? g.healthBars : d.graphics.healthBars,
       effects: g.effects === 'reduced' ? 'reduced' : 'full',

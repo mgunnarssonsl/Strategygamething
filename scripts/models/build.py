@@ -102,6 +102,9 @@ MODELS.update({
     'b_shrine': MBL.shrine, 'b_scrapforge': MBL.scrapforge, 'b_brewhut': MBL.brewhut, 'b_ogrepit': MBL.ogrepit,
 })
 
+# Models exported with baked ambient occlusion in their vertex colours.
+AO_BAKED = {'guard', 'archer', 'worker'}
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(MODELS)
     os.makedirs(OUT, exist_ok=True)
@@ -112,5 +115,6 @@ if __name__ == '__main__':
         path = os.path.join(OUT, f'{n}.glb')
         # Triangle budgets: armies of a hundred units must stay light; buildings are few.
         budget = int(os.environ.get('BUDGET', 0)) or (45000 if n.startswith('b_') else 24000 if n in ('lizardrider', 'armoredlizard', 'boarrider') else 16000)
-        before, after = blib.export(path, budget)
+        # Baked ambient occlusion (vertex colours): on for the remodelled Crown slice.
+        before, after = blib.export(path, budget, ao=n in AO_BAKED)
         print(n, os.path.getsize(path), 'bytes', f'{before} -> {after} tris')

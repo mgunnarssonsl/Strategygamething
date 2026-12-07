@@ -35,6 +35,7 @@ export function settingsHtml(s: Settings, tab: Tab, listening: KeyAction | null)
   } else if (tab === 'graphics') {
     body =
       check('graphics.shadows', 'Shadows', s.graphics.shadows, 'The most expensive effect: turn off on slow machines.') +
+      check('graphics.ambientOcclusion', 'Ambient occlusion', s.graphics.ambientOcclusion, 'Soft shading where units and buildings meet the ground and each other. Costs some speed.') +
       slider('graphics.resolution', 'Rendering resolution', s.graphics.resolution, RANGES.resolution, 0.05) +
       `<label class="set-row"><span>Health bars</span><select data-set="graphics.healthBars">${(
         [
