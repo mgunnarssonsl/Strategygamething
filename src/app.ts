@@ -35,6 +35,8 @@ import { OnlineSession, type OnlineStart } from './net/session';
 import { createMatch, parseReplay, Recorder, ReplayPlayer, type MatchSpec, type ReplayFile } from './replay/replay';
 import { downloadReplay, PLAY_KEY, ReplayStore } from './replay/store';
 import { ReplayBar, type Vision } from './ui/replayBar';
+import { UnitLab } from './ui/lab';
+import { ARM_L, RIG_UNITS, setDefaultLook } from './render3d/rigUnits';
 
 
 const params = new URLSearchParams(location.search);
@@ -44,6 +46,18 @@ registerStoredMaps(storage);
 const store = new SaveStore(storage ?? { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const LOAD_KEY = 'ironvale.load';
 const tutorial = params.get('tutorial') === '1';
+// The unit lab (?lab=units): a sandbox comparing unit models side by side (src/ui/lab.ts).
+const labMode = params.get('lab') === 'units';
+// ?units=classic draws every unit with the older models (for before/after comparisons).
+if (params.get('units') === 'classic') setDefaultLook('classic');
+// Unit lab tuning: ?tune=guard.idle=Clip@hold-left-arm-clip@t (try clips without rebuilding).
+for (const t of params.getAll('tune')) {
+  const [key, val] = t.split('=');
+  const [type, state] = key.split('.');
+  const [clip, holdClip, at] = val.split('@');
+  const spec = RIG_UNITS[type as keyof typeof RIG_UNITS];
+  if (spec) (spec.clips as Record<string, unknown>)[state] = { clip, ...(holdClip ? { hold: [{ clip: holdClip, bones: ARM_L, at: at === undefined ? undefined : Number(at) }] } : {}) };
+}
 // A challenge (?challenge=holdTheLine&faction=wild): a fixed scenario with its own goal.
 const challengeId = isScenario(params.get('challenge')) ? (params.get('challenge') as ScenarioId) : null;
 const challenge = challengeId ? SCENARIOS[challengeId] : null;
@@ -394,7 +408,7 @@ window.addEventListener('keydown', (e) => {
     else openMenu();
   }
 });
-if (!saved && !tutorial && !session && !replayPlayer && !challenge && params.get('start') !== '1') {
+if (!saved && !tutorial && !session && !replayPlayer && !challenge && params.get('start') !== '1' && !labMode) {
   screens.showStart();
   client.modalOpen = true;
 }
@@ -402,7 +416,8 @@ if (!saved && !tutorial && !session && !replayPlayer && !challenge && params.get
 // The objectives checklist, or the guided tutorial in its place.
 // A challenge shows its goal and progress instead (also when watching one, or a loaded one).
 const challengePanel = game.state.scenario ? new ChallengePanel(game) : null;
-const objectives = tutorial || replayPlayer || challengePanel ? null : new Objectives(game, client.player);
+const lab = labMode ? (computers.splice(0), new UnitLab(game, world, client, { rows: params.get('rows')?.split(',') as never, reference: params.get('ref') !== '0', refs: params.get('refs')?.split(',') })) : null;
+const objectives = labMode || tutorial || replayPlayer || challengePanel ? null : new Objectives(game, client.player);
 if (objectives) objectives.onComplete = (text) => hud.notify(`Objective complete: ${text}`, 'good');
 const tutorialPanel = tutorial ? new TutorialPanel(() => ({ game, client, camera: { x: world.rig.tx, y: world.rig.ty } })) : null;
 if (tutorialPanel) {
@@ -649,6 +664,7 @@ function frame(t: number): void {
   challengePanel?.update();
   tutorialPanel?.update();
   input.update(dt);
+  lab?.update(dt);
   const alpha = client.paused ? 1 : acc / TICK_SECONDS;
   world.render(client, alpha, secs);
   overlay.draw(client, alpha, secs);
@@ -659,4 +675,4 @@ function frame(t: number): void {
 requestAnimationFrame(frame);
 
 // Debug/testing handle (used by automated browser checks).
-(window as unknown as { __rts: unknown }).__rts = { game, client, world, input, computer, computers, screens, store, sound, host, session, get settings() { return settings; } };
+(window as unknown as { __rts: unknown }).__rts = { game, client, world, lab, input, computer, computers, screens, store, sound, host, session, get settings() { return settings; } };

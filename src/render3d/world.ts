@@ -20,6 +20,7 @@ import { CameraRig } from './cameraRig';
 import { FogTexture, withFog } from './fog';
 import { isKitMaterial, kitMaterial } from './kit';
 import { GLTF_UNITS, loadUnitModels, poseGltfUnit, type GltfUnitParts, measureTop, measureStride, UNIT_STRIDE, MAX_CYCLES } from './gltfUnits';
+import { loadRigUnits, makeRigUnit, hasRigUnit, setRigEnv } from './rigUnits';
 import { STATIC_MODELS, hasStatic, loadStaticModels, makeMineStatic } from './gltfStatic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -124,6 +125,13 @@ export class World3D {
   private ripples: THREE.Mesh | null = null;
   /** Units wait (unseen) for the Blender models, a moment at most, rather than flash the old ones. */
   private unitModelsReady = false;
+  /**
+   * Per unit: draw it with another look than the default (the unit lab's side-by-side comparison):
+   * 'classic' for the older model, 'rig' for the rigged one, or 'ref:<name>' for a reference body.
+   */
+  readonly lookOverride = new Map<number, string>();
+  /** The unit lab: hold every unit in one animation, cycling attacks every `period` seconds. */
+  labPose: { state: 'idle' | 'walk' | 'attack' | 'work'; period: number; tool?: 'axe' | 'pick' | 'hammer' } | null = null;
   private composer: EffectComposer | null = null;
   /** A soft ring of radius 1 (the texture glows either side of the rim). */
   private ringGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2);
@@ -228,8 +236,9 @@ export class World3D {
       m.envMap = env;
       m.envMapIntensity = 0.45;
     }
+    setRigEnv(env);
     // Blender unit models arrive after the first frame: rebuild units once they are in.
-    let pending = 2;
+    let pending = 3;
     const ready = () => {
       if (--pending > 0) return;
       this.unitModelsReady = true;
@@ -238,6 +247,7 @@ export class World3D {
       this.recolor();
     };
     loadUnitModels(ready);
+    loadRigUnits(ready);
     loadStaticModels(STATIC_MODELS, ready);
 
     this.fog = new FogTexture(W, H);
@@ -1429,6 +1439,12 @@ export class World3D {
     if (!this.unitModelsReady) return;
     let v = this.units.get(u.id);
     // A unit that changed type (specialized, mounted, dismounted, shifted form) gets its new model.
+    const look = this.lookOverride.get(u.id) ?? '';
+    if (v && v.root.userData.look !== look) {
+      this.drop(v.root);
+      this.units.delete(u.id);
+      v = undefined;
+    }
     if (v && v.root.userData.unitType !== u.type) {
       if (v.root.userData.unitType !== undefined) this.burst(u.x, 0.6, u.y, 16, u.type === 'panther' || u.type === 'shifter' ? '#7dff5a' : '#f0d27a', 1.2, now);
       this.drop(v.root);
@@ -1437,10 +1453,12 @@ export class World3D {
     }
     if (!v) {
       const team = teamColor(this.game, u.owner);
-      v = makeUnit(u.type, team);
-      measureTop(u.type, v.root);
+      const ref = look.startsWith('ref:') ? look.slice(4) : '';
+      v = ref && hasRigUnit(ref) ? makeRigUnit(ref, team) : makeUnit(u.type, team, look === 'classic' ? 'classic' : look === 'rig' ? 'rig' : undefined);
+      v.root.userData.look = look;
+      if (!look) measureTop(u.type, v.root);
       if (isWorker(u.type)) addXray(v.root, team);
-      if ('mixer' in v) measureStride(u.type, v as GltfUnitParts);
+      if ('mixer' in v) measureStride(look ? `${u.type}|${look}` : u.type, v as GltfUnitParts);
       v.root.userData.entityId = u.id;
       v.root.userData.unitType = u.type;
       if (!this.game.state.players[u.owner]?.neutral) {
@@ -1506,10 +1524,21 @@ export class World3D {
       const braced = u.stance && !!g.actions.brace && !moving && !fighting;
       const state = climb ? 'cast' : preparing && g.actions.cast ? 'cast' : braced ? 'brace' : reloading ? 'reload' : fighting ? 'attack' : moving || u.dash ? 'walk' : working ? (tending ? 'harvest' : g.actions.work ? 'work' : 'attack') : 'idle';
       // Feet stay planted: the walk plays as fast as the ground goes by under the model's stride.
-      const stride = UNIT_STRIDE.get(u.type) || 3;
+      const stride = UNIT_STRIDE.get(look ? `${u.type}|${look}` : u.type) || 3;
       const walkDur = g.actions.walk?.getClip().duration ?? 1;
       const rate = Math.min((u.dash ? u.dash.speed : Math.min(step, pace * 1.6)) / stride, MAX_CYCLES * walkDur);
-      poseGltfUnit(g, state, now, swing, rate, u.id, climb ? climb.k : null);
+      const lab = this.labPose;
+      if (lab) {
+        // The unit lab: everyone holds the chosen animation; attacks repeat on a fixed beat.
+        const ph = (now % lab.period) / lab.period;
+        const labSwing = lab.state === 'attack' ? (ph < 0.5 ? ph / 0.5 : null) : null;
+        const labState = lab.state === 'work' ? ((g.actions as Record<string, unknown>)[`work_${lab.tool ?? 'axe'}`] ? (`work_${lab.tool ?? 'axe'}` as 'work') : g.actions.work ? 'work' : 'attack') : lab.state;
+        poseGltfUnit(g, labState, now, labSwing, lab.state === 'walk' ? Math.max(rate, pace / stride) : rate, u.id, null);
+      } else {
+        const tool = o?.type === 'build' || o?.type === 'repair' ? 'hammer' : o?.type === 'gather' && o.res === 'gold' ? 'pick' : 'axe';
+        const toolState = state === 'work' && (g.actions as Record<string, unknown>)[`work_${tool}`] ? (`work_${tool}` as 'work') : state;
+        poseGltfUnit(g, toolState, now, swing, rate, u.id, climb ? climb.k : null);
+      }
       const hitAt = this.flinches.get(u.id);
       if (hitAt !== undefined && now - hitAt < 0.18) g.body.rotation.x = -0.18 * (1 - (now - hitAt) / 0.18);
       else {

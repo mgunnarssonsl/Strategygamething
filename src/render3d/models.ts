@@ -5,6 +5,7 @@
 import * as CB from './crownBuildings';
 import * as FX from './fx';
 import { hasGltfUnit, makeGltfUnit } from './gltfUnits';
+import { getDefaultLook, hasRigUnit, makeRigUnit, type UnitLook } from './rigUnits';
 import { hasStatic, makeStatic } from './gltfStatic';
 import * as WB from './wildBuildings';
 import { buildingFaction } from '../sim/factions';
@@ -121,7 +122,9 @@ const UNIT_BUILDERS: Record<UnitType, (team: string) => THREE.Group> = {
 };
 
 /** A unit model: built once per type and team colour, then cloned (shared geometry). */
-export function makeUnit(type: UnitType, team: string): WorkerParts {
+export function makeUnit(type: UnitType, team: string, look: UnitLook = getDefaultLook()): WorkerParts {
+  // The textured, rigged model where one exists (rigUnits.ts), unless the older look is asked for.
+  if (look === 'rig' && hasRigUnit(type)) return makeRigUnit(type, team);
   if (hasGltfUnit(type)) return makeGltfUnit(type, team);
   return cachedUnit(`${type}|${team}`, () => UNIT_BUILDERS[type](team));
 }

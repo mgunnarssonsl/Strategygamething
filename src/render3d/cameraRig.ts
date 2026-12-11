@@ -15,6 +15,8 @@ export class CameraRig {
   tx = 0;
   ty = 0;
   distance = 21;
+  /** The closest zoom (the unit lab lowers it for close-ups). */
+  minDistance = MIN_DIST;
   viewW = 800;
   viewH = 600;
   private ray = new THREE.Raycaster();
@@ -30,7 +32,11 @@ export class CameraRig {
   }
 
   /** Pitch from horizontal: ~50° zoomed in, ~62° zoomed out. */
+  /** A fixed pitch (radians) instead of the zoom-dependent one: the unit lab's portrait view. */
+  pitchOverride: number | null = null;
+
   get pitch(): number {
+    if (this.pitchOverride !== null) return this.pitchOverride;
     const t = (this.distance - MIN_DIST) / (MAX_DIST - MIN_DIST);
     return THREE.MathUtils.degToRad(50 + 12 * t);
   }
@@ -58,7 +64,7 @@ export class CameraRig {
     const m = 5;
     this.tx = THREE.MathUtils.clamp(this.tx, m, this.mapW - m);
     this.ty = THREE.MathUtils.clamp(this.ty, 2 + m * 0.6, this.mapH + 2 - m * 0.6);
-    this.distance = THREE.MathUtils.clamp(this.distance, MIN_DIST, MAX_DIST);
+    this.distance = THREE.MathUtils.clamp(this.distance, this.minDistance, MAX_DIST);
   }
 
   centerOn(x: number, y: number): void {

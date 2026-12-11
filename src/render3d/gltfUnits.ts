@@ -295,7 +295,7 @@ function isPartGroup(o: THREE.Object3D): boolean {
 
 export interface GltfUnitParts extends UnitParts {
   mixer: THREE.AnimationMixer;
-  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest', THREE.AnimationAction>>;
+  actions: Partial<Record<'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest' | 'work_axe' | 'work_pick' | 'work_hammer', THREE.AnimationAction>>;
   /** The whole tool (hidden while a Tender tends a tree) and the drawn fibre strand. */
   toolRoot: THREE.Object3D;
   fiber: THREE.Object3D;
@@ -364,7 +364,7 @@ const BLEND = 0.14;
 
 export function poseGltfUnit(
   v: GltfUnitParts,
-  state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest',
+  state: 'idle' | 'walk' | 'attack' | 'work' | 'cast' | 'reload' | 'brace' | 'harvest' | 'work_axe' | 'work_pick' | 'work_hammer',
   now: number,
   swing: number | null,
   walkRate: number,
@@ -386,7 +386,7 @@ export function poseGltfUnit(
   // Each unit has its own place in the walk and idle cycles, so a squad does not march in lockstep.
   const offset = ((id * 0.6180339) % 1) * dur;
   let t: number;
-  if (state === 'attack') {
+  if (state === 'attack' || ((state === 'work_axe' || state === 'work_pick' || state === 'work_hammer') && swing !== null)) {
     if (swing !== null) {
       t = swing * 0.7 * dur;
       if (swing >= 0.99) v.struckAt = now;
@@ -468,7 +468,7 @@ export function measureStride(type: string, v: GltfUnitParts): void {
     const si = m.geometry.attributes.skinIndex;
     const sw = m.geometry.attributes.skinWeight;
     m.skeleton.bones.forEach((bone, bi) => {
-      if (!/^(foot[LR]|lower(FL|FR|HL|HR))$/.test(bone.name)) return;
+      if (!/^(foot[LRlr]|lower(FL|FR|HL|HR))$/.test(bone.name)) return;
       if (bone.name.startsWith('lower')) beast = true;
       let best = -1;
       let low = Infinity;
