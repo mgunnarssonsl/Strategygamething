@@ -122,7 +122,7 @@ def blend(a, b, t):
     return {n: (lerp(a[n][0], b[n][0]), lerp(a[n][1], b[n][1]), lerp(a[n][2], b[n][2])) for n in a}
 
 
-def bow_clips(F, walk_legs, extra_carry_rots=None, draw_rots=None):
+def bow_clips(F, walk_legs, extra_carry_rots=None, draw_rots=None, lively=False):
     """Idle, walk (bow carried low in the left hand) and attack (raise, draw to the cheek
     by frame 18, loose at 21 = 70%, follow through). Returns the carry and draw poses."""
     P = F.p
@@ -152,7 +152,25 @@ def bow_clips(F, walk_legs, extra_carry_rots=None, draw_rots=None):
     _update()
     objs = list(P.values())
 
+    def nudge(p, n, dx=0.0, dy=0.0, dz=0.0, lz=None):
+        loc, rot, sc = p[n]
+        if lz is not None:
+            loc = (loc[0], loc[1], lz)
+        p[n] = (loc, (rot[0] + dx, rot[1] + dy, rot[2] + dz), sc)
+
     def idle():
+        if lively:
+            # Watchful: breathe, shift the weight onto one hip, look out to one side and back.
+            for f, k, look in ((1, 0.0, 0.0), (16, 0.6, 0.35), (31, 1.0, 0.35), (46, 0.6, -0.15), (61, 0.0, 0.0)):
+                p = dict(carry)
+                nudge(p, 'chest', dx=-0.03 * k, dy=0.03 * k)
+                nudge(p, 'hips', dy=-0.04 * k, lz=HIP - 0.008 * k)
+                nudge(p, 'head', dx=0.02 * k, dz=look, dy=-0.03 * k)
+                nudge(p, 'thigh.R', dx=0.06 * k)
+                nudge(p, 'shin.R', dx=0.12 * k)
+                nudge(p, 'upperarm.R', dx=-0.05 * k, dy=0.05 * k)
+                key_pose(F, f, p)
+            return
         for f, k in ((1, 0.0), (31, 1.0), (61, 0.0)):
             p = dict(carry)
             loc, rot, sc = p['chest']
@@ -168,12 +186,23 @@ def bow_clips(F, walk_legs, extra_carry_rots=None, draw_rots=None):
             f = 1 + i
             ph = 2 * math.pi * i / n
             p = dict(carry)
-            loc, rot, sc = p['chest']
-            p['chest'] = (loc, (rot[0] + 0.05, rot[1], rot[2] + 0.07 * math.sin(ph)), sc)
-            loc, rot, sc = p['upperarm.R']
-            p['upperarm.R'] = (loc, (rot[0] - 0.35 * math.sin(ph), rot[1], rot[2]), sc)
-            loc, rot, sc = p['hips']
-            p['hips'] = ((loc[0], loc[1], HIP + 0.018 * abs(math.cos(ph))), rot, sc)
+            if lively:
+                # A ranger's quick, leaning stride: shoulders counter the hips, the bow arm
+                # sways with the step, the head stays level while the body bobs.
+                s, c = math.sin(ph), math.cos(ph)
+                nudge(p, 'chest', dx=0.12, dz=0.1 * s, dy=-0.03 * s)
+                nudge(p, 'hips', dz=-0.08 * s, dy=0.03 * s, lz=HIP + 0.026 * abs(c) - 0.01)
+                nudge(p, 'head', dx=-0.08, dz=-0.06 * s)
+                nudge(p, 'upperarm.R', dx=-0.45 * s)
+                nudge(p, 'forearm.R', dx=-0.25 - 0.2 * max(0.0, s))
+                nudge(p, 'upperarm.L', dx=0.12 * s)
+            else:
+                loc, rot, sc = p['chest']
+                p['chest'] = (loc, (rot[0] + 0.05, rot[1], rot[2] + 0.07 * math.sin(ph)), sc)
+                loc, rot, sc = p['upperarm.R']
+                p['upperarm.R'] = (loc, (rot[0] - 0.35 * math.sin(ph), rot[1], rot[2]), sc)
+                loc, rot, sc = p['hips']
+                p['hips'] = ((loc[0], loc[1], HIP + 0.018 * abs(math.cos(ph))), rot, sc)
             key_pose(F, f, p)
             walk_legs(f, ph)
     clip('walk', objs, 25, walk)

@@ -128,8 +128,26 @@ def laborer():
     F.p['hat'] = hp
     tool(F)
     carry(F)
-    F.animate(attack='slash', work=True, style='stout')
+    F.animate(attack='slash', work=False, style='stout')
+    laborer_work(F)
     return F
+
+
+def laborer_work(F):
+    """A whole-body two-handed swing: the tool goes back over the hat, the back bends and the
+    knees give as it bites at frame 12, a small rebound, then settle (20 frames, looped)."""
+    import knight as KN
+    ready = {'upperarm.R': (-0.45, 0.0, 0.1), 'upperarm.L': (-0.5, 0.0, -0.3), 'forearm.R': (-0.45, 0.0, 0.0), 'forearm.L': (-0.5, 0.0, 0.0),
+             'chest': (0.1, 0.0, 0.0), 'tool': (0.0, 0.0, 0.0), 'head': (-0.05, 0.0, 0.0)}
+    wind = {'upperarm.R': (-2.6, -0.15, 0.1), 'upperarm.L': (-2.45, 0.0, -0.4), 'forearm.R': (-0.75, 0.0, 0.0), 'forearm.L': (-0.75, 0.0, 0.0),
+            'chest': (-0.2, 0.0, 0.12), 'spine': (-0.06, 0.0, 0.0), 'head': (0.12, 0.0, 0.0), 'tool': (-0.35, 0.0, 0.0),
+            'thigh.L': (-0.05, 0.0, 0.0), 'thigh.R': (0.05, 0.0, 0.0)}
+    hit = {'upperarm.R': (-0.75, 0.0, 0.15), 'upperarm.L': (-0.8, 0.0, -0.35), 'forearm.R': (-0.15, 0.0, 0.0), 'forearm.L': (-0.15, 0.0, 0.0),
+           'chest': (0.42, 0.0, -0.05), 'spine': (0.16, 0.0, 0.0), 'head': (-0.25, 0.0, 0.0), 'tool': (0.25, 0.0, 0.0),
+           'thigh.L': (-0.3, 0.0, 0.0), 'shin.L': (0.45, 0.0, 0.0), 'foot.L': (-0.15, 0.0, 0.0),
+           'thigh.R': (-0.2, 0.0, 0.0), 'shin.R': (0.4, 0.0, 0.0), 'foot.R': (-0.2, 0.0, 0.0)}
+    rebound = dict(hit, **{'upperarm.R': (-1.0, 0.0, 0.15), 'upperarm.L': (-1.05, 0.0, -0.35), 'chest': (0.32, 0.0, -0.04), 'tool': (0.1, 0.0, 0.0)})
+    KN._pose_clip(F, 'work', 20, [(1, ready, 0.0), (8, wind, 0.012), (12, hit, -0.04), (15, rebound, -0.03), (20, ready, 0.0)])
 
 
 def tender():

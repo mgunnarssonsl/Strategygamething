@@ -47,18 +47,19 @@ def armoured_legs(F, plate=STEEL, under=MAIL):
         box(f'sole.{s}', (0.09, 0.175, 0.016), mat('matte', LEATHER_D), ft, at=(x, -0.035, 0.008), bevel=0.005)
 
 
-def armoured_arm(F, s, plate=STEEL, under=MAIL, glove=STEEL_D):
+def armoured_arm(F, s, plate=STEEL, under=MAIL, glove=STEEL_D, pauldron=1.0):
     sx = -1 if s == 'R' else 1
     x = SH_X * F.bulk * sx
     ua, fa, hd = F[f'upperarm.{s}'], F[f'forearm.{s}'], F[f'hand.{s}']
     tube(f'arm.{s}', 0.048, 0.043, ELBOW_DROP, mat('metal', under), ua, at=(x, 0, SHOULDER - ELBOW_DROP), segs=10, sub=1)
     # Layered pauldron: three shells, gold rim on the top one.
     tilt = (0, -sx * 0.45, 0)
-    for i, (rr, dz, dx) in enumerate(((0.095, 0.03, 0.0), (0.09, -0.005, 0.022), (0.08, -0.04, 0.04))):
+    pk = pauldron
+    for i, (rr, dz, dx) in enumerate(((0.095 * pk, 0.03 * pk, 0.0), (0.09 * pk, -0.005, 0.022 * pk), (0.08 * pk, -0.04, 0.04 * pk))):
         lathe(f'pauldron{i}.{s}', [(0.0, 0.08), (rr * 0.6, 0.075), (rr * 0.88, 0.05), (rr, 0.015), (rr * 1.04, -0.012), (rr * 0.98, -0.02)], mat('metal', plate), ua,
               at=(x + sx * (0.025 + dx), 0, SHOULDER + dz), rot=tilt, scale=(1.05, 1.1, 1.0), segs=16, sub=1)
         torus(f'pauldronRim{i}.{s}', rr * 1.03, 0.0065, mat('gold', GOLD), ua, at=(x + sx * (0.025 + dx) + sx * 0.012 * math.sin(0.45), 0, SHOULDER + dz - 0.012), rot=tilt, scale=(1.05, 1.1, 1), segs=20, rsegs=4)
-    sphere(f'pauldronStud.{s}', 0.014, mat('gold', GOLD), ua, at=(x + sx * 0.06, 0, SHOULDER + 0.095))
+    sphere(f'pauldronStud.{s}', 0.014 * pk, mat('gold', GOLD), ua, at=(x + sx * 0.06 * pk, 0, SHOULDER + 0.095 * pk))
     sphere(f'elbow.{s}', 0.045, mat('metal', plate), fa, at=(x * 1.04, 0.01, SHOULDER - ELBOW_DROP), scale=(1, 1.1, 0.9), sub=1)
     lathe(f'vambrace.{s}', [(0.0, 0.0), (0.05, 0.0), (0.046, 0.06), (0.042, 0.12), (0.0, 0.12)], mat('metal', plate), fa,
           at=(x * 1.05, -0.005, SHOULDER - WRIST_DROP + 0.025), segs=12, sub=1)

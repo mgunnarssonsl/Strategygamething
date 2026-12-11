@@ -74,12 +74,12 @@ def torso(F, tabard=True):
         extrude('tabardCrown', CR.crown_outline(0.08, 0.058), 0.008, trim, hips, at=(0, -0.146 * b, 0.33), bevel=0.002)
 
 
-def arms(F):
+def arms(F, pauldron=1.0):
     for s in 'RL':
-        CR.armoured_arm(F, s, plate=STEEL)
+        CR.armoured_arm(F, s, plate=STEEL, pauldron=pauldron)
 
 
-def great_helm(F, crest=False):
+def great_helm(F, crest=False, plume=1.0):
     h, steel, trim = F['head'], mat('metal', STEEL), mat('gold', TRIM)
     helm = lathe('helm', [(0.0, -0.11), (0.095, -0.11), (0.104, -0.06), (0.106, 0.0), (0.103, 0.05), (0.09, 0.09), (0.055, 0.115), (0.0, 0.122)], steel, h, at=(0, 0, HEAD), scale=(1.12, 1.15, 1.1), segs=22, sub=1)
     slit = box('visorCut', (0.19, 0.06, 0.02), steel, h, at=(0, -0.12, HEAD + 0.016))
@@ -92,14 +92,14 @@ def great_helm(F, crest=False):
     torus('helmBand', 0.105, 0.009, trim, h, at=(0, 0, HEAD + 0.053), scale=(1.12, 1.15, 1), segs=22, rsegs=4)
     torus('helmRim', 0.1, 0.009, trim, h, at=(0, 0, HEAD - 0.115), scale=(1.12, 1.15, 1), segs=22, rsegs=4)
     # A tall plume of team feathers sweeping back (a crowned crest for the Sentinel).
-    path = [(0, 0.0, HEAD + 0.12), (0, 0.04, HEAD + 0.22), (0, 0.13, HEAD + 0.24), (0, 0.22, HEAD + 0.16), (0, 0.26, HEAD + 0.05)]
+    path = [(0, 0.0, HEAD + 0.12), (0, 0.04 * plume, HEAD + 0.12 + 0.1 * plume), (0, 0.13 * plume, HEAD + 0.12 + 0.12 * plume), (0, 0.22 * plume, HEAD + 0.12 + 0.04 * plume), (0, 0.26 * plume, HEAD + 0.12 - 0.07 * plume)]
     for i in range(14):
         t = i / 13
         seg = t * (len(path) - 1)
         k = min(int(seg), len(path) - 2)
         f = seg - k
         p = [path[k][j] * (1 - f) + path[k + 1][j] * f for j in range(3)]
-        size = 0.05 * (1 - 0.5 * t) + 0.012
+        size = (0.05 * (1 - 0.5 * t) + 0.012) * (1 + (plume - 1) * 0.6)
         sphere(f'plume{i}', size * 1.2, mat('team'), h, at=p, scale=(0.55, 1.0, 0.8), rot=(0.3 + t * 1.6, 0, 0), sub=1)
     curve_tube('plumeCore', path, 0.03, mat('team_dark'), h, taper=[0.8, 1.0, 0.9, 0.6, 0.2])
     if crest:
@@ -115,7 +115,7 @@ def bearwarden_head(F):
             lump(f'lock{sx}{i}', 0.034, mat('matte', '#3a2414'), h, at=(sx * 0.09, 0.03 + i * 0.02, HEAD - 0.05 - i * 0.04), scale=(0.8, 1.0, 1.25), seed=80 + i + (sx > 0) * 5, rough=0.2)
 
 
-def kite_shield(F, laurels=False):
+def kite_shield(F, laurels=False, size=1.0):
     """Kite shield on the left forearm: gold rim, team face, a crown (with laurels)."""
     fa, team, trim = F['forearm.L'], mat('team'), mat('gold', TRIM)
     sx = SH_X * F.bulk * 1.05 + 0.035
@@ -124,9 +124,9 @@ def kite_shield(F, laurels=False):
     def on(dx, dy, dz):
         c, sn = math.cos(yaw), math.sin(yaw)
         return (sx + dx * c - dy * sn, -0.08 + dx * sn + dy * c, sz + dz)
-    extrude('shieldRim', CR.kite_outline(0.38, 0.54), 0.04, trim, fa, at=on(0, 0, 0), rot=(0, 0, yaw), bevel=0.012)
-    extrude('shieldFace', CR.kite_outline(0.33, 0.48), 0.046, team, fa, at=on(0, -0.006, 0.004), rot=(0, 0, yaw), bevel=0.008)
-    extrude('shieldCrown', CR.crown_outline(0.13, 0.095), 0.02, trim, fa, at=on(0, -0.032, 0.035), rot=(0, 0, yaw), bevel=0.004)
+    extrude('shieldRim', CR.kite_outline(0.38 * size, 0.54 * size), 0.04, trim, fa, at=on(0, 0, 0), rot=(0, 0, yaw), bevel=0.012)
+    extrude('shieldFace', CR.kite_outline(0.33 * size, 0.48 * size), 0.046, team, fa, at=on(0, -0.006, 0.004), rot=(0, 0, yaw), bevel=0.008)
+    extrude('shieldCrown', CR.crown_outline(0.13 * size, 0.095 * size), 0.02, trim, fa, at=on(0, -0.032, 0.035 * size), rot=(0, 0, yaw), bevel=0.004)
     if laurels:
         for sgn in (-1, 1):
             for i in range(4):
@@ -137,7 +137,7 @@ def kite_shield(F, laurels=False):
         extrude('shieldChevron', [(-0.11, 0.0), (0.0, -0.1), (0.11, 0.0), (0.11, 0.028), (0.0, -0.072), (-0.11, 0.028)], 0.02, trim, fa, at=on(0, -0.03, -0.05), rot=(0, 0, yaw), bevel=0.003)
 
 
-def broadsword(F):
+def broadsword(F, length=1.0):
     hd, trim = F['hand.R'], mat('gold', TRIM)
     hx, hy, hz = hand_at(F, 'R')
     w = pivot('weapon', hd, (hx, hy, hz))
@@ -146,8 +146,8 @@ def broadsword(F):
     tube('grip', 0.016, 0.016, 0.11, mat('matte', LEATHER_D), w, at=(hx, hy, hz - 0.055), segs=8)
     sphere('pommel', 0.026, trim, w, at=(hx, hy, hz - 0.07), sub=1)
     box('crossguard', (0.17, 0.026, 0.026), trim, w, at=(hx, hy, hz + 0.06), bevel=0.008)
-    extrude('blade', [(-0.046, 0.0), (0.046, 0.0), (0.042, 0.32), (0.0, 0.4), (-0.042, 0.32)], 0.016, mat('metal', '#e4e9f0'), w, at=(hx, hy + 0.007, hz + 0.07), bevel=0.004)
-    box('fuller', (0.012, 0.018, 0.27), mat('metal', '#b8c0ca'), w, at=(hx, hy, hz + 0.22))
+    extrude('blade', [(-0.046, 0.0), (0.046, 0.0), (0.042, 0.32 * length), (0.0, 0.4 * length), (-0.042, 0.32 * length)], 0.016, mat('metal', '#e4e9f0'), w, at=(hx, hy + 0.007, hz + 0.07), bevel=0.004)
+    box('fuller', (0.012, 0.018, 0.27 * length), mat('metal', '#b8c0ca'), w, at=(hx, hy, hz + 0.07 + 0.15 * length))
 
 
 def warhammer(F):
@@ -198,25 +198,117 @@ def build(kind='guard', F=None, animate=True):
         lance(F)
         return F
     F = F or Figure(bulk=1.22)
+    hero = kind == 'guard'
     legs(F)
     torso(F)
-    arms(F)
+    arms(F, pauldron=1.22 if hero else 1.0)
     if kind == 'bearwarden':
         bearwarden_head(F)
         CR_cape(F, w=0.36, h=0.62)
         kite_shield(F, laurels=True)
         warhammer(F)
     else:
-        great_helm(F, crest=kind == 'sentinel')
+        great_helm(F, crest=kind == 'sentinel', plume=1.12 if hero else 1.0)
+        if hero:
+            CR_cape(F, w=0.3, h=0.34)
         if kind == 'sentinel':
             CR_cape(F, w=0.3, h=0.38)
             CR._guard_gear(F, 'tower', 'none', mat('metal', STEEL), mat('gold', TRIM), mat('team'))
         else:
-            kite_shield(F)
-        broadsword(F)
+            kite_shield(F, size=1.1 if hero else 1.0)
+        broadsword(F, length=1.15 if hero else 1.0)
     if animate:
-        F.animate(attack='slash')
+        if hero:
+            guard_clips(F)
+        else:
+            F.animate(attack='slash')
     return F
+
+
+# ---- the Guard's own animations: a shield-up combat stance, a march, a stepping slash ----
+
+def _pose_clip(F, name, frames, keys):
+    """keys: [(frame, {pivot: (dx, dy, dz)}, hip_dz)], offsets from the rest pose."""
+    from blib import key, clip
+    P = F.p
+    rest = {n: tuple(o.rotation_euler) for n, o in P.items()}
+    names = sorted({n for _, d, _ in keys for n in d} | {'hips'})
+    def build():
+        for f, d, hz in keys:
+            for n in names:
+                dx, dy, dz = d.get(n, (0.0, 0.0, 0.0))
+                x, y, z = rest[n]
+                if n == 'hips':
+                    key(P[n], f, rot=(x + dx, y + dy, z + dz), loc=(P[n].location.x, P[n].location.y, HIP + hz))
+                else:
+                    key(P[n], f, rot=(x + dx, y + dy, z + dz))
+    clip(name, [P[n] for n in names], frames, build)
+
+
+def _mix(*poses, **w):
+    out = {}
+    for p in poses:
+        for n, v in p.items():
+            o = out.get(n, (0.0, 0.0, 0.0))
+            out[n] = tuple(a + b for a, b in zip(o, v))
+    return out
+
+
+# Shield up across the body, sword ready at the side, left foot forward, a little crouched.
+READY = {
+    'upperarm.L': (-0.22, 0.0, -0.18), 'forearm.L': (-0.12, 0.0, 0.0),
+    'upperarm.R': (-0.25, -0.18, 0.0), 'forearm.R': (-0.55, 0.0, 0.0), 'weapon': (-0.75, 0.0, 0.0),
+    'chest': (0.04, 0.0, -0.2), 'head': (-0.02, 0.0, 0.17), 'hips': (0.0, 0.0, -0.08),
+    'thigh.L': (-0.22, 0.0, 0.0), 'shin.L': (0.2, 0.0, 0.0), 'foot.L': (0.02, 0.0, 0.0),
+    'thigh.R': (0.16, 0.0, 0.0), 'shin.R': (0.14, 0.0, 0.0), 'foot.R': (-0.3, 0.0, 0.0),
+}
+
+
+def guard_clips(F):
+    # Idle: breathe in the stance, the weight rocking a touch between the feet, sword tip bobbing.
+    keys = []
+    for f, k in ((1, 0.0), (31, 1.0), (61, 0.0)):
+        breath = {'chest': (-0.03 * k, 0.0, 0.03 * k), 'head': (0.03 * k, 0.0, -0.02 * k), 'weapon': (0.08 * k, 0.0, 0.0),
+                  'upperarm.L': (0.04 * k, 0.0, 0.0), 'thigh.L': (-0.03 * k, 0.0, 0.0), 'shin.L': (0.04 * k, 0.0, 0.0)}
+        keys.append((f, _mix(READY, breath), -0.012 - 0.006 * k))
+    _pose_clip(F, 'idle', 61, keys)
+
+    # Walk: a heavy march with the shield held steady, the sword arm swinging a little.
+    keys = []
+    n = 24
+    for i in range(0, n + 1, 3):
+        f = 1 + i
+        ph = 2 * math.pi * i / n
+        s, c = math.sin(ph), math.cos(ph)
+        d = {
+            'thigh.L': (-0.46 * s - 0.03, 0.0, 0.0), 'thigh.R': (0.46 * s - 0.03, 0.0, 0.0),
+            'shin.L': (0.6 * max(0.0, c) ** 1.5 + 0.06, 0.0, 0.0), 'shin.R': (0.6 * max(0.0, -c) ** 1.5 + 0.06, 0.0, 0.0),
+            'foot.L': (0.2 * s, 0.0, 0.0), 'foot.R': (-0.2 * s, 0.0, 0.0),
+            'upperarm.L': (-0.2 + 0.04 * s, 0.0, -0.16), 'forearm.L': (-0.12, 0.0, 0.0),
+            'upperarm.R': (-0.15 - 0.3 * s, -0.12, 0.0), 'forearm.R': (-0.45 - 0.12 * max(0.0, s), 0.0, 0.0), 'weapon': (-0.65, 0.0, 0.0),
+            'chest': (0.08, -0.03 * s, -0.14 + 0.08 * s), 'hips': (0.0, 0.03 * s, -0.06 * s), 'head': (-0.05, 0.02 * s, 0.13 - 0.04 * s),
+        }
+        keys.append((f, d, 0.028 * abs(c) - 0.008))
+    _pose_clip(F, 'walk', 25, keys)
+
+    # Attack: shield up and sword drawn back over the shoulder, then a lunge that sweeps the
+    # blade down across the body - it lands at frame 21 (70%) - follow through, recover.
+    wind = {
+        'upperarm.R': (-2.45, -0.55, 0.05), 'forearm.R': (-1.0, 0.0, 0.0), 'weapon': (0.45, 0.0, 0.0),
+        'upperarm.L': (-0.36, 0.0, -0.3), 'forearm.L': (-0.18, 0.0, 0.0),
+        'chest': (-0.1, 0.0, 0.32), 'head': (0.05, 0.0, -0.22), 'hips': (0.0, 0.0, 0.1),
+        'thigh.L': (-0.12, 0.0, 0.0), 'shin.L': (0.12, 0.0, 0.0), 'thigh.R': (0.22, 0.0, 0.0), 'shin.R': (0.2, 0.0, 0.0), 'foot.R': (-0.25, 0.0, 0.0),
+    }
+    peak = dict(wind, **{'upperarm.R': (-2.65, -0.55, 0.1), 'forearm.R': (-1.15, 0.0, 0.0), 'chest': (-0.14, 0.0, 0.38)})
+    hit = {
+        'upperarm.R': (-1.05, -0.05, 0.6), 'forearm.R': (-0.3, 0.0, 0.0), 'weapon': (-0.75, 0.0, 0.0),
+        'upperarm.L': (0.05, 0.0, 0.12), 'forearm.L': (-0.1, 0.0, 0.0),
+        'chest': (0.28, 0.0, -0.42), 'head': (-0.18, 0.0, 0.32), 'hips': (0.06, 0.0, -0.22),
+        'thigh.L': (-0.65, 0.0, 0.0), 'shin.L': (0.6, 0.0, 0.0), 'foot.L': (0.1, 0.0, 0.0),
+        'thigh.R': (0.38, 0.0, 0.0), 'shin.R': (0.22, 0.0, 0.0), 'foot.R': (-0.35, 0.0, 0.0),
+    }
+    follow = dict(hit, **{'upperarm.R': (-0.7, 0.0, 0.85), 'forearm.R': (-0.2, 0.0, 0.0), 'chest': (0.3, 0.0, -0.55), 'weapon': (-0.6, 0.0, 0.0)})
+    _pose_clip(F, 'attack', 30, [(1, READY, -0.012), (9, wind, -0.0), (17, peak, 0.005), (21, hit, -0.05), (24, follow, -0.055), (30, READY, -0.012)])
 
 
 def CR_cape(F, w, h):

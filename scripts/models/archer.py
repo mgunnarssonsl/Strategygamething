@@ -57,7 +57,7 @@ def hooded_body(F, tunic=CREAM, breeches=BREECHES, vest=VEST, cape_len=0.62, hai
     face(F, skin=skin, hair=hair, beard=beard, brows='#4a2a18', size=1.04)
     lathe('hood', [(0.0, -0.085), (0.11, -0.08), (0.118, -0.02), (0.113, 0.05), (0.08, 0.105), (0.0, 0.125)], hood_m, h,
           at=(0, 0.014, HEAD), scale=(1.05, 1.1, 1.05), segs=22, sub=1, angle=math.pi * 1.5, rot=(0, 0, -math.pi * 0.25))
-    lathe('hoodPoint', [(0.05, 0.0), (0.03, 0.06), (0.0, 0.1)], hood_m, h, at=(0, 0.08, HEAD + 0.07), rot=(1.0, 0, 0), segs=12, sub=1)
+    lathe('hoodPoint', [(0.055, 0.0), (0.04, 0.06), (0.022, 0.12), (0.0, 0.17)], hood_m, h, at=(0, 0.1, HEAD + 0.07), rot=(-1.75, 0, 0), segs=12, sub=1)
     lathe('mantle', [(0.07, 0.03), (0.135 * b, 0.0), (0.185 * b, -0.055), (0.195 * b, -0.08)], hood_m, ch, at=(0, 0, NECK), scale=(1, 0.88, 1), segs=22, sub=1)
     torus('mantleTrim', 0.193 * b, 0.008, gold, ch, at=(0, 0, NECK - 0.078), scale=(1, 0.88, 1), segs=24, rsegs=4)
     sphere('clasp', 0.018, gold, ch, at=(0, -0.12, NECK - 0.03), scale=(1, 0.6, 1), sub=1)
@@ -82,6 +82,6 @@ def archer():
     F = Figure(bulk=1.06)
     hooded_body(F)
     quiver(F)
-    BW.make_bow(F, length=0.74)
-    BW.bow_clips(F, BW.legs_walk(F))
+    BW.make_bow(F, length=0.84)
+    BW.bow_clips(F, BW.legs_walk(F), lively=True)
     return F
