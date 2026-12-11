@@ -60,25 +60,38 @@ export class UnitLab {
 
   /** A clear stretch of open ground near the first player's start, for the lineup. */
   private findSpace(w: number, h: number): { x: number; y: number } {
+    // Strict first (clear ground in front, well away from mines), then less so.
+    for (const [front, clear] of [[4, 6], [2, 5], [0, 4], [0, 2]] as const) {
+      const at = this.findSpaceWith(w, h, front, clear);
+      if (at) return at;
+    }
+    const s = this.game.state.starts[0];
+    return { x: s.x + 6, y: s.y - h / 2 };
+  }
+
+  private findSpaceWith(w: number, h: number, front: number, clear: number): { x: number; y: number } | null {
     const g = this.game as unknown as { nav: { passable(x: number, y: number): boolean; entityAt: ArrayLike<number>; w: number } };
     const s = this.game.state.starts[0];
     const W = this.game.state.map.width;
     const H = this.game.state.map.height;
-    let best = { x: s.x + 6, y: s.y - h / 2 };
+    let best: { x: number; y: number } | null = null;
     let bestD = Infinity;
     for (let y = 2; y < H - h - 2; y++)
       for (let x = 2; x < W - w - 2; x++) {
         const d = Math.hypot(x - s.x, y - s.y);
         if (d >= bestD || d < 9) continue;
         // Away from buildings and mines too, so nothing crowds the lineup.
-        if ([...this.game.buildings(), ...this.game.resources().filter((r) => r.type === 'goldmine')].some((e) => Math.hypot(e.x - (x + w / 2), e.y - (y + h / 2)) < Math.max(w, h) / 2 + 3)) continue;
+        // (Distance from the lineup's rectangle: mines and halls are drawn well past their footprint.)
+        const near = (e: { x: number; y: number }): number => Math.hypot(Math.max(x - e.x, 0, e.x - (x + w)), Math.max(y - e.y, 0, e.y - (y + h)));
+        if ([...this.game.buildings(), ...this.game.resources().filter((r) => r.type === 'goldmine')].some((e) => near(e) < clear)) continue;
+        // The lineup's own rows (and the tile in front of each figure, for marching) must be open.
         let ok = true;
-        for (let j = -1; j <= h + 1 && ok; j++)
-          for (let i = -1; i <= w + 1 && ok; i++) {
-            const tx = Math.floor(x + i);
-            const ty = Math.floor(y + j);
-            if (!g.nav.passable(tx, ty)) ok = false;
-          }
+        for (let r = 0; r < this.rows.length && ok; r++)
+          for (let i = 0; i <= w - 1 && ok; i++)
+            for (const dy of [0, 1]) if (!g.nav.passable(Math.floor(x + i), Math.floor(y + 1 + r * this.gapY + dy))) ok = false;
+        // ...and so must the ground in front (south) of the last row, where trees would hide the figures.
+        for (let j = 0; j < front && ok; j++)
+          for (let i = 0; i <= w - 1 && ok; i++) if (!g.nav.passable(Math.floor(x + i), Math.floor(y + 2 + (this.rows.length - 1) * this.gapY + j))) ok = false;
         if (ok) {
           best = { x, y };
           bestD = d;

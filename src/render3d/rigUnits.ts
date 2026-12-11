@@ -17,15 +17,14 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { UnitType } from '../sim/config';
 import { withFog } from './fog';
 import type { GltfUnitParts } from './gltfUnits';
-import { UNIT_SIZE } from './rig';
 
 type State = keyof GltfUnitParts['actions'] | 'work_axe' | 'work_pick' | 'work_hammer';
 
 /** One clip, or several played back to back; `hit` is when the blow lands (seconds into the joined clip). */
 interface ClipSpec {
   clip: string | string[];
-  /** Seconds into the (joined) clip where the blow lands or the arrow leaves. */
-  hit?: number;
+  /** Seconds into the (joined) clip where the blow lands or the arrow leaves; 'join' = where the second clip starts. */
+  hit?: number | 'join';
   /** Play speed (1 = as authored). */
   speed?: number;
   /** Keep only part of it: [from, to] seconds. */
@@ -37,6 +36,8 @@ interface ClipSpec {
    * E.g. a Guard marches with its shield arm steady, or an archer walks with the bow raised.
    */
   hold?: Array<{ clip: string; bones: RegExp; at?: number }>;
+  /** Extra turns on bones (local XYZ degrees, after the clip's own rotation), e.g. a bow turned upright in the hand. */
+  twist?: Record<string, [number, number, number]>;
 }
 
 /** Bone groups for `hold`. */
@@ -46,16 +47,64 @@ export const ARM_R = /^(upperarmr|lowerarmr|wristr|handr|handslotr)$/;
 export interface RigSpec {
   /** File in public/models/rig/ (without .glb). */
   body: string;
-  /** Standing height in scene units, before UNIT_SIZE (matches the old models' scale). */
+  /** Standing height in scene units, soles to the top of the headgear (the older models stand 1.35-1.7). */
   height: number;
   clips: Partial<Record<State, ClipSpec>>;
 }
 
 /** Units with a rigged body, and how each is animated. */
+const TWQ = new URLSearchParams(globalThis.location?.search ?? '').get('tw')?.split(',').map(Number);
+const TW: Record<string, [number, number, number]> = { handslotl: (TWQ as [number, number, number]) ?? [0, 90, 0] };
+
 export const RIG_UNITS: Partial<Record<UnitType, RigSpec>> = {
+  worker: {
+    body: 'laborer',
+    height: 1.4,
+    clips: {
+      idle: { clip: 'Idle_B' },
+      walk: { clip: 'Walking_B' },
+      attack: { clip: 'Melee_1H_Attack_Chop', hit: 0.62 },
+      work: { clip: 'Chopping' },
+      work_axe: { clip: 'Chopping' },
+      work_pick: { clip: 'Pickaxing' },
+      work_hammer: { clip: 'Hammering' },
+    },
+  },
+  archer: {
+    body: 'archer',
+    height: 1.55,
+    clips: {
+      // At rest the longbow hangs upright at the side (the bow-ready stance reads as a crossbow from above).
+      idle: { clip: 'Idle_A', twist: TW },
+      walk: { clip: 'Walking_A', twist: TW },
+      attack: { clip: ['Ranged_Bow_Draw', 'Ranged_Bow_Release'], hit: 'join' },
+    },
+  },
+  hero: {
+    body: 'marshal',
+    height: 1.86,
+    clips: {
+      idle: { clip: 'Idle_A', speed: 0.8, hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      walk: { clip: 'Walking_A', hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      attack: { clip: 'Melee_1H_Attack_Chop', hit: 0.62, hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      cast: { clip: 'Ranged_Magic_Raise' },
+      brace: { clip: 'Melee_Blocking' },
+    },
+  },
+  thornguard: {
+    body: 'thornguard',
+    height: 1.82,
+    clips: {
+      // Slow and heavy, the shield always up; the mace comes down overhead.
+      idle: { clip: 'Idle_A', speed: 0.65, hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      walk: { clip: 'Walking_C', hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      attack: { clip: 'Melee_2H_Attack_Chop', hit: 0.8, hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
+      brace: { clip: 'Melee_Blocking' },
+    },
+  },
   guard: {
     body: 'guard',
-    height: 1.7,
+    height: 1.66,
     clips: {
       // On guard: the kite shield half raised before the body, its crown toward the enemy.
       idle: { clip: 'Idle_A', speed: 0.8, hold: [{ clip: 'Melee_Block', bones: ARM_L, at: 0.25 }] },
@@ -72,10 +121,10 @@ export const RIG_UNITS: Partial<Record<UnitType, RigSpec>> = {
 export const RIG_REFERENCE: Record<string, RigSpec> = {
   knight: {
     body: 'knight',
-    height: 1.7,
+    height: 1.2,
     clips: {
-      idle: { clip: 'Idle_A' },
-      walk: { clip: 'Walking_A' },
+      idle: { clip: 'Idle_A', twist: TW },
+      walk: { clip: 'Walking_A', twist: TW },
       attack: { clip: 'Melee_1H_Attack_Chop', hit: 0.62 },
     },
   },
@@ -83,13 +132,15 @@ export const RIG_REFERENCE: Record<string, RigSpec> = {
   ...Object.fromEntries(
     ['barbarian', 'mage', 'ranger', 'rogue', 'rogue_hooded'].map((n) => [
       `kk_${n}`,
-      { body: `kk_${n}`, height: 1.7, clips: { idle: { clip: 'Idle_A' }, walk: { clip: 'Walking_A' }, attack: { clip: 'Melee_1H_Attack_Chop', hit: 0.62 } } } as RigSpec,
+      { body: `kk_${n}`, height: 1.2, clips: { idle: { clip: 'Idle_A' }, walk: { clip: 'Walking_A' }, attack: { clip: 'Melee_1H_Attack_Chop', hit: 0.62 } } } as RigSpec,
     ]),
   ),
 };
 
 interface Body {
   scene: THREE.Group;
+  /** The model's own standing height (from the build). */
+  top: number;
   teamCells: number[];
   /** Atlas grid (columns, rows). */
   grid: [number, number];
@@ -151,7 +202,11 @@ export function loadRigUnits(done: () => void): void {
           if (!teamCells && Array.isArray(o.userData?.teamCells)) teamCells = o.userData.teamCells as number[];
           if (!grid && Array.isArray(o.userData?.grid)) grid = o.userData.grid as [number, number];
         });
-        bodies.set(n, { scene: g.scene, teamCells: teamCells ?? [], grid: grid ?? [8, 4] });
+        let top = 0;
+        g.scene.traverse((o) => {
+          if (typeof o.userData?.top === 'number') top = Math.max(top, o.userData.top as number);
+        });
+        bodies.set(n, { scene: g.scene, teamCells: teamCells ?? [], grid: grid ?? [8, 4], top: top || RIG_HEIGHT });
         finish();
       },
       undefined,
@@ -248,6 +303,7 @@ function retime(clip: THREE.AnimationClip, hit: number | undefined, speed: numbe
 function buildClip(name: State, s: ClipSpec, hipsRest: THREE.Vector3): THREE.AnimationClip | undefined {
   const parts = (Array.isArray(s.clip) ? s.clip : [s.clip]).map(findClip);
   if (parts.some((p) => !p)) return undefined;
+  const hit = s.hit === 'join' ? parts[0]!.duration : s.hit;
   let clip = join(parts as THREE.AnimationClip[], name);
   if (s.range) {
     const fps = 30;
@@ -305,7 +361,21 @@ function buildClip(name: State, s: ClipSpec, hipsRest: THREE.Vector3): THREE.Ani
       });
     clip = new THREE.AnimationClip(clip.name, clip.duration, [...keep, ...add]);
   }
-  return retime(fitTo(clip, hipsRest), s.hit, s.speed ?? 1);
+  for (const [bone, deg] of Object.entries(s.twist ?? {})) {
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(deg.map((d) => (d * Math.PI) / 180) as [number, number, number])));
+    const q = new THREE.Quaternion();
+    clip = new THREE.AnimationClip(
+      clip.name,
+      clip.duration,
+      clip.tracks.map((t) => {
+        if (t.name !== `${bone}.quaternion`) return t;
+        const c = t.clone();
+        for (let i = 0; i < c.values.length; i += 4) q.fromArray(c.values, i).multiply(turn).toArray(c.values, i);
+        return c;
+      }),
+    );
+  }
+  return retime(fitTo(clip, hipsRest), hit, s.speed ?? 1);
 }
 
 function clipsFor(key: string): Partial<Record<State, THREE.AnimationClip>> {
@@ -436,11 +506,11 @@ function template(key: string, team: string): THREE.Group {
 export function makeRigUnit(key: string, team: string): GltfUnitParts {
   const spec = specFor(key)!;
   const model = cloneSkinned(template(key, team)) as THREE.Group;
-  // The rig stands about 2.4 tall in its own units (a helmet's top); scale it to the unit's height.
+  // Scaled to the unit's standing height.
   const root = new THREE.Group();
   const body = new THREE.Group();
   body.name = 'body';
-  body.scale.setScalar((spec.height / RIG_HEIGHT) * UNIT_SIZE);
+  body.scale.setScalar(spec.height / (bodies.get(spec.body)?.top ?? RIG_HEIGHT));
   body.add(model);
   root.add(body);
   const mixer = new THREE.AnimationMixer(model);

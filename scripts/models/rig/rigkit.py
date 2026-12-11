@@ -218,16 +218,13 @@ class Body:
         for o in new:
             if o.type == 'MESH' and o.name.split('_', 1)[-1] == name and o.parent is not None:
                 keep = o
-        for o in new:
-            if o is not keep and o.type == 'MESH':
-                bpy.data.objects.remove(o, do_unlink=True)
+        others = [o for o in new if o is not keep]
         keep.parent = self.arm
         for m in keep.modifiers:
             if m.type == 'ARMATURE':
                 m.object = self.arm
-        for o in new:
-            if o.type == 'ARMATURE' or (o.type == 'EMPTY'):
-                bpy.data.objects.remove(o, do_unlink=True)
+        for o in others:
+            bpy.data.objects.remove(o, do_unlink=True)
         self.parts[as_name or f'{base}_{name}'] = keep
         return keep
 
@@ -253,7 +250,7 @@ class Body:
                 avg = tuple(blk[..., :3].reshape(-1, 3).mean(0))
                 name = (recolor or {}).get(key)
                 if name is not None:
-                    cache[key] = self.atlas.ramp(*name) if isinstance(name, tuple) else self.atlas.ramp(name)
+                    cache[key] = self.cell(name)
                 else:
                     fin = None if team(avg) else metal(avg)
                     cache[key] = self.atlas.from_source(img.name, src, col, row, team=team(avg), metal=fin, tint=(tint or {}).get(fin))
@@ -486,11 +483,23 @@ class Body:
                     o.data.uv_layers.remove(l)
             o.data.uv_layers.active.name = 'UVMap'
         # Pieces the game shows and hides (tools, loads) stay their own meshes, named for it.
-        apart = [o for o in meshes if o.get('separate')]
-        for o in apart:
-            o.name = o['separate']
-            o.data.name = o['separate']
-        meshes = [o for o in meshes if not o.get('separate')]
+        groups = {}
+        for o in meshes:
+            if o.get('separate'):
+                groups.setdefault(o['separate'], []).append(o)
+        apart = []
+        for gname, objs in groups.items():
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in objs:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = objs[0]
+            if len(objs) > 1:
+                bpy.ops.object.join()
+            o = bpy.context.view_layer.objects.active
+            o.name = gname
+            o.data.name = gname
+            apart.append(o)
+        meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.get('separate')]
         bpy.ops.object.select_all(action='DESELECT')
         for o in meshes:
             o.select_set(True)
@@ -499,6 +508,12 @@ class Body:
         body = bpy.context.view_layer.objects.active
         body.name = name
         body['teamCells'] = self.atlas.team
+        # Standing height (soles to the top of the headgear), for scaling in the game.
+        # (Only what the head carries: a bow or raised weapon held in the bind pose does not count.)
+        hg = body.vertex_groups.get('head')
+        zs = [(body.matrix_world @ v.co).z for v in body.data.vertices if hg and any(g.group == hg.index and g.weight > 0.5 for g in v.groups)]
+        body['top'] = round(max(zs or [(body.matrix_world @ v.co).z for v in body.data.vertices]), 4)
+        print(f'  top {body["top"]}')
         body['grid'] = [COLS, ROWS]
         # At most four weights per vertex, normalized.
         bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
