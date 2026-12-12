@@ -53,8 +53,8 @@ export interface RigSpec {
 }
 
 /** Units with a rigged body, and how each is animated. */
-const TWQ = new URLSearchParams(globalThis.location?.search ?? '').get('tw')?.split(',').map(Number);
-const TW: Record<string, [number, number, number]> = { handslotl: (TWQ as [number, number, number]) ?? [0, 90, 0] };
+/** The Archer's bow turned upright in the hand for the clips that hold it crosswise. */
+const TW: Record<string, [number, number, number]> = { handslotl: [0, 90, 0] };
 
 export const RIG_UNITS: Partial<Record<UnitType, RigSpec>> = {
   worker: {

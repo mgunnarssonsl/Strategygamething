@@ -1625,12 +1625,15 @@ data were excluded.
 | [Recast/Detour](https://salsa.debian.org/games-team/recastnavigation/-/blob/master/License.txt) | Navmesh library | zlib | Permissive, but it's a C++ 3D navmesh tool and too heavy for a tile RTS. **Not needed.** |
 | [three.js](https://github.com/mrdoob/three.js) | WebGL 3D library | MIT | **Adopted** (pinned to 0.179.1) for the 3D view. The MIT license only asks that its copyright notice stays with copies of the library. The bundled build keeps that notice. |
 | Babylon.js | WebGL 3D engine | Apache-2.0 | A viable alternative. three.js won because it is lighter and we only need rendering, not physics or engine services. |
+| [KayKit Adventurers 2.0 + Character Animations 1.1](https://kaylousberg.itch.io/) | Low-poly rigged characters and an animation library by Kay Lousberg | CC0 1.0 | **Adopted** for the rigged units: the shared skeleton and animation clips, plus body parts that our own build scripts reshape and dress (see `assets-src/kaykit/README.md`). Credit is not required, and is given there anyway. |
 
 Decision: write our own small foundation. The whole simulation is
 under 2,000 lines of focused code. Owning it keeps determinism,
 serialization, and the separation of simulation, rendering, input and AI
-under our control. No third-party code or assets are included, so there are
-no copyleft obligations. Every model is built from primitives in
+under our control. No third-party code is included, so there are no copyleft
+obligations. The only third-party assets are the CC0 KayKit characters and
+animations behind the rigged units (licences in `assets-src/kaykit/` and
+`public/models/rig/`). The classic models are built from primitives in
 `src/render3d/models.ts`, and the ground texture is painted in code. Dev
 dependencies (Vite, Vitest, TypeScript) are MIT or Apache-2.0 and don't ship
 in the bundle. `npm audit` flags advisories in Vitest's dev-only internals,

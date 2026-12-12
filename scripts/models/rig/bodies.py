@@ -196,20 +196,20 @@ def marshal():
     cy = (hlo.y + hhi.y) / 2 + 0.02
     hair = K.bm_sphere(0.33, seg=16, rings=8, scale=(1.0, 1.05, 0.62))
     K.bm_transform(hair, loc=(0, cy + 0.02, cz + 0.02))
-    b.piece(hair, ('#9a5a2c', '#4a2410'), 'head', name='hair')
-    band = K.bm_lathe([(0.3, 0.0), (0.31, 0.1), (0.3, 0.11), (0.29, 0.01)], seg=18)
+    b.piece(hair, ('#7a4422', '#3a1c0c'), 'head', name='hair')
+    band = K.bm_lathe([(0.32, 0.0), (0.335, 0.14), (0.32, 0.15), (0.305, 0.01)], seg=18)
     K.bm_transform(band, loc=(0, cy, cz))
     b.piece(band, GOLD, 'head', name='crownband')
-    for k in range(5):
-        a = -math.pi / 2 + (k - 2) * 0.62
-        pt = K.bm_cyl(0.07, 0.0, 0.16, seg=4)
-        K.bm_transform(pt, loc=(0.3 * math.cos(a), cy + 0.3 * math.sin(a), cz + 0.09), rot=(0, 0, 45))
+    for k in range(7):
+        a = -math.pi / 2 + (k - 3) * 0.9
+        pt = K.bm_cyl(0.09, 0.0, 0.26, seg=4)
+        K.bm_transform(pt, loc=(0.32 * math.cos(a), cy + 0.32 * math.sin(a), cz + 0.12), rot=(0, 0, 45))
         b.piece(pt, GOLD, 'head', name='crownpoint')
-        if k % 2 == 0:
-            gem = K.bm_sphere(0.035, seg=6, rings=4)
-            K.bm_transform(gem, loc=(0.315 * math.cos(a), cy + 0.315 * math.sin(a), cz + 0.055))
+        if k % 2 == 1:
+            gem = K.bm_sphere(0.045, seg=6, rings=4)
+            K.bm_transform(gem, loc=(0.335 * math.cos(a), cy + 0.335 * math.sin(a), cz + 0.075))
             b.piece(gem, {'top': '#ff6a5a', 'bottom': '#8a1010'}, 'head', name='gem')
-    pauldrons(b, size=1.12)
+    pauldrons(b)
     # A gold crown on the breastplate.
     hz = b.bone_head('head').z
     cc = K.bm_extrude2d(crown_shape(0.26, 0.17), 0.04)
@@ -252,7 +252,8 @@ def guard():
     kite shield bearing the crown, and a broadsword. Heavy, square, armoured; faceless."""
     import math
     b = K.Body('Knight')
-    b.drop('Helmet', 'HelmetVisor', 'Head')
+    # No cape: a soldier's back is armour (the cape is the Marshal's).
+    b.drop('Helmet', 'HelmetVisor', 'Head', 'Cape')
     for p in list(b.parts.values()):
         b.remap(p, team=red, metal=greyish, tint=STEEL_TINT)
     # Proportions: longer legs and torso, broad shoulders, big fists.
